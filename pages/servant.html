@@ -2362,7 +2362,7 @@ function buildRankTable(students,allChapters,noTime){
     t+=`<tr${isNew?' class="row-new"':''}>
       <td class="td-rank">${medal(i)}</td>
       <td class="td-trend">${trendCell}</td>
-      <td class="td-name">${s.hasManual?'<span class="manual-pill">يدوي</span>':''}${isNew?'<span class="new-badge">✨ جديد</span>':''}${s.name}
+      <td class="td-name"${s.id?` data-pid="${s.id}"`:''}>${s.hasManual?'<span class="manual-pill">يدوي</span>':''}${isNew?'<span class="new-badge">✨ جديد</span>':''}${s.name}
         <br><span class="grade-pill">${s.grade.label}</span></td>
       <td class="center ${cpClass}" style="font-weight:700">${s.commitPct}%</td>
       <td class="center">${commitBadge(s,allChapters)}</td>`;
@@ -2416,7 +2416,7 @@ function buildCommitTable(students,allChapters){
   t+=`<th class="center">الالتزام %</th><th class="center">الالتزام</th></tr></thead><tbody>`;
   sorted.forEach(s=>{
     const cpClass=s.commitPct===100?'score-high':s.commitPct>=50?'score-mid':'score-low';
-    t+=`<tr><td class="td-name">${s.name}${s.isFullCommit?' ⭐':''}</td>
+    t+=`<tr><td class="td-name"${s.id?` data-pid="${s.id}"`:''}>${s.name}${s.isFullCommit?' ⭐':''}</td>
       <td class="center"><span class="grade-pill">${s.grade.label}</span></td>`;
     allChapters.forEach(c=>{
       t+=s.chapters[String(c)]
@@ -2445,7 +2445,7 @@ function buildSummaryTable(students,allChapters){
     const cpClass=s.commitPct===100?'high':s.commitPct>=50?'mid':'low';
     rows+=`<tr class="${cls}${isNew?' row-new':''}">
       <td class="wa-rank-cell">${rankCell}</td>
-      <td><div class="wa-name">${isNew?'<span class="new-badge">✨ جديد</span>':''}${s.name}</div><span class="wa-grade-pill">${s.grade.label}</span></td>
+      <td${s.id?` data-pid="${s.id}"`:''}><div class="wa-name">${isNew?'<span class="new-badge">✨ جديد</span>':''}${s.name}</div><span class="wa-grade-pill">${s.grade.label}</span></td>
       <td class="center"><span class="wa-score ${sc}">${s.totalScore}/${s.totalMax}</span><br><span class="wa-pct ${sc}" style="font-size:.8rem">${s.pct}%</span></td>
       <td class="center"><span class="wa-pct ${cpClass}" style="font-weight:800;font-size:1rem">${s.commitPct}%</span></td>
     </tr>`;
@@ -3061,7 +3061,7 @@ function liveCtx(){
 function liveStudentsFor(rows,required,raw){
   const stored={}, E=raw?(v=>String(v==null?'':v)):liveEsc;
   rows.forEach(r=>{
-    const x=stored[r.profile_id]||(stored[r.profile_id]={name:E(r.name),grade:{key:E(r.grade),label:E(r.grade)},chapters:{}}); // تهريب HTML: أسماء من السيرفر (إلا في التصدير raw)
+    const x=stored[r.profile_id]||(stored[r.profile_id]={id:r.profile_id,name:E(r.name),grade:{key:E(r.grade),label:E(r.grade)},chapters:{}}); // تهريب HTML: أسماء من السيرفر (إلا في التصدير raw)
     x.chapters[String(r.chapter_num)]={score:r.first_score,total:r.first_total,time:r.first_duration_sec>0?r.first_duration_sec:0};
   });
   return {allChapters:required,students:sortStudents(buildStudents(stored,required))};
@@ -3159,14 +3159,14 @@ function liveRender(){
   if(LIVE.view==='detail'){
     if(!rows.length){ wrap.innerHTML='<div class="live-empty">لا توجد نتائج مطابقة</div>'; return; }
     wrap.innerHTML=`<table class="live-tbl"><thead><tr><th>الاسم</th><th>الصف</th><th>السفر</th><th>إصحاح</th><th>الدرجة</th><th>النسبة</th><th>الوقت</th><th>المحاولات</th></tr></thead><tbody>`+
-      liveDetail(rows).map(r=>`<tr><td>${liveEsc(r.name)}</td><td>${liveEsc(r.grade)}</td><td>${liveEsc(liveTitle(r))}</td><td>${r.chapter_num}</td><td>${r.first_score}/${r.first_total}</td><td>${livePct(r.first_score,r.first_total)}%</td><td>${fmt(r.first_duration_sec>0?r.first_duration_sec:0)}</td><td>${r.attempts}</td></tr>`).join('')+`</tbody></table>`;
+      liveDetail(rows).map(r=>`<tr><td data-pid="${liveEsc(r.profile_id)}">${liveEsc(r.name)}</td><td>${liveEsc(r.grade)}</td><td>${liveEsc(liveTitle(r))}</td><td>${r.chapter_num}</td><td>${r.first_score}/${r.first_total}</td><td>${livePct(r.first_score,r.first_total)}%</td><td>${fmt(r.first_duration_sec>0?r.first_duration_sec:0)}</td><td>${r.attempts}</td></tr>`).join('')+`</tbody></table>`;
   } else wrap.innerHTML=liveBoard(model,LIVE.view);
 }
 // قسم «❌ لم يحلّوا»: بالاسم والصف، من غير أرقام ترتيب ولا ميداليات. list = {name,grade} مهرّبة بالفعل.
 function liveUnsolvedBlock(list){
   if(!list.length) return '';
   return `<div class="unsolved-wrap"><div class="unsolved-hd"><span class="commit-badge none">❌ لم يحلّوا (${list.length})</span></div>`+
-    list.map(u=>`<div class="unsolved-row"><span>${u.name}</span><span class="unsolved-gr">${u.grade}</span></div>`).join('')+`</div>`;
+    list.map(u=>`<div class="unsolved-row"${u.id?` data-pid="${u.id}"`:''}><span>${u.name}</span><span class="unsolved-gr">${u.grade}</span></div>`).join('')+`</div>`;
 }
 // v9.12: نفس شكل لوحة المتميزين (منصة + ترتيب + التزام + مجمع) من صفوف السيرفر. بلا وقت لأنه غير مخزَّن على السيرفر.
 // (v9.515) المقام = الإصحاحات المفتوحة، واللي لم يحل بيظهر تحت (ما بيدخلش المنصة ولا الميداليات).
@@ -3188,7 +3188,7 @@ function liveBoard(model,view){
   </div>`;
   const noSolvers=`<div class="live-empty">لا أحد حلّ بعد</div>`;
   if(view==='commit'){
-    const us={}; unsolved.forEach(u=>{ us[u.id]={name:u.name,grade:{key:u.grade,label:u.grade},chapters:{}}; });
+    const us={}; unsolved.forEach(u=>{ us[u.id]={id:u.id,name:u.name,grade:{key:u.grade,label:u.grade},chapters:{}}; });
     h+=`<div class="commit-wrap"><div class="commit-header"><h3>📋 جدول الالتزام</h3><span class="badge-full">⭐ ملتزم: ${st.full}</span>${miss?`<span class="badge-miss">❌ ناقص: ${miss}</span>`:''}</div>${buildCommitTable([...students,...buildStudents(us,allChapters)],allChapters)}</div>`;
   } else if(view==='summary'){
     h+=`<div class="wa-card"><div class="wa-card-header"><div class="wa-card-header-icon">📖</div><div class="wa-card-header-text">
@@ -3482,5 +3482,155 @@ if(window.__GATE){
   }
 }
 </script>
+<style id="wa-live-v9520">
+/* (v9.520) نتائج مباشرة: رأس الجدول ثابت + زر 📲 واتساب لكل اسم + «إرسال للكل» دفعات. إضافة فقط، كله مقيّد بـ #panel-live / #waSheet */
+#panel-live .table-wrap,#panel-live .commit-wrap{max-height:72vh;overflow:auto!important}
+#panel-live .wa-card-body{max-height:72vh;overflow:auto}
+#panel-live .live-wrap:has(>.live-tbl){max-height:72vh;overflow:auto}
+#panel-live .table-wrap thead th,#panel-live .commit-wrap thead th,#panel-live .wa-table thead th,#panel-live .live-tbl thead th{position:sticky;top:0;z-index:3;background:var(--bg-3,#142a4a)!important}
+#panel-live .live-wrap.wa-pdf2 .table-wrap,#panel-live .live-wrap.wa-pdf2 .commit-wrap,#panel-live .live-wrap.wa-pdf2 .wa-card-body,#panel-live .live-wrap.wa-pdf2:has(>.live-tbl){max-height:none!important;overflow:visible!important}
+#panel-live .wa-pdf2 th{position:static!important}
+#panel-live .wa-pdf2 .wa-send{display:none!important}
+.wa-send{font:inherit;font-size:.85rem;min-width:34px;min-height:34px;padding:0 .5rem;margin-inline-start:.4rem;border-radius:999px;cursor:pointer;vertical-align:middle;color:#25d366;background:rgba(37,211,102,.12);border:1px solid rgba(37,211,102,.5)}
+#waSheet{position:fixed;inset:0;z-index:1300;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+#waSheet[hidden]{display:none}
+#waSheet .wa-box{position:relative;box-sizing:border-box;width:100%;max-width:560px;max-height:88vh;overflow:auto;background:var(--bg-2,#0d1e38);color:var(--ink,#e8eefc);border:1px solid var(--line,#2a3a5a);border-radius:18px 18px 0 0;padding:1rem 1rem calc(1rem + env(safe-area-inset-bottom,0px));font-family:'Cairo',sans-serif}
+#waSheet h3{margin:0 2rem .5rem 0;font-size:1rem;color:var(--gold,#e8c468)}
+#waSheet .wa-x{position:absolute;top:.6rem;inset-inline-end:.7rem;width:34px;height:34px;border-radius:50%;border:0;cursor:pointer;color:inherit;background:var(--line,#2a3a5a)}
+#waSheet .wa-prog{font-size:.82rem;color:var(--ink-2,#9fb0d0);margin-bottom:.5rem}
+#waSheet pre{white-space:pre-wrap;word-break:break-word;font:inherit;font-size:.85rem;background:var(--bg-3,#142a4a);border:1px solid var(--line,#2a3a5a);border-radius:12px;padding:.6rem .8rem;margin:.4rem 0}
+#waSheet details{margin:.4rem 0;font-size:.85rem}
+#waSheet textarea,#waSheet select{width:100%;box-sizing:border-box;font:inherit;color:inherit;background:var(--bg-3,#142a4a);border:1px solid var(--line,#2a3a5a);border-radius:10px;padding:.4rem .6rem;margin:.2rem 0 .5rem}
+#waSheet .wa-opt{display:flex;align-items:center;gap:.5rem;margin:.3rem 0}
+#waSheet .wa-opt input{width:auto;margin:0}
+#waSheet .wa-row{display:flex;align-items:center;gap:.5rem;padding:.45rem 0;border-top:1px solid var(--line,#2a3a5a)}
+#waSheet .wa-row.done{opacity:.55}
+#waSheet .wa-nm{flex:1;min-width:0;font-size:.88rem;font-weight:700;overflow-wrap:anywhere}
+#waSheet .wa-nm small{display:block;font-weight:400;color:var(--ink-2,#9fb0d0)}
+#waSheet button.wa-go,#waSheet button.wa-b{font:inherit;font-size:.85rem;min-height:40px;padding:0 .8rem;border-radius:12px;cursor:pointer;color:#25d366;background:rgba(37,211,102,.12);border:1px solid rgba(37,211,102,.5)}
+#waSheet button.wa-b{color:inherit;background:var(--bg-3,#142a4a);border-color:var(--line,#2a3a5a)}
+#waSheet button:disabled{opacity:.4;cursor:default}
+#waSheet .wa-nav{display:flex;gap:.5rem;justify-content:space-between;margin:.6rem 0}
+#waSheet .wa-noph{font-size:.8rem;color:var(--ink-2,#9fb0d0);margin-top:.5rem;overflow-wrap:anywhere}
+</style>
+<script id="wa-live-v9520-js">
+(function waLive20(){
+  'use strict';
+  if(typeof LIVE==='undefined'||typeof liveModel!=='function'||typeof liveStudents!=='function') return;
+  const $=id=>document.getElementById(id), esc=liveEsc, panel=$('panel-live'), wrap=$('liveTableWrap');
+  if(!panel||!wrap) return;
+  const ls={g:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } },s:(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} }};
+  const toast=(m,t)=>{ try{ showToast(m,t); }catch(e){} };
+  const DEF={s:'نتيجة سفر «{السفر}»:\n📊 الدرجة: {الدرجة} ({النسبة})\n📖 الالتزام: {الالتزام}{الترتيب}\nربنا يبارك حياتك 🙏',u:'لسه ما اتحلّتش إصحاحات سفر «{السفر}». افتحه لما تفضى، ربنا يبارك حياتك 🙏',rk:0,size:10};
+  let CFG=Object.assign({},DEF); try{ Object.assign(CFG,JSON.parse(ls.g('liveWaCfg20')||'{}')); }catch(e){}
+  const saveCfg=()=>ls.s('liveWaCfg20',JSON.stringify(CFG));
+  const first=n=>String(n||'').trim().split(/\s+/)[0]||'';
+  // الأرقام: في الذاكرة بس (مش في كاش اللوحة)، من followup_staff بصلاحيات الجلسة (RLS)
+  let SM=null, PH=null, phAt=0;
+  async function phones(){
+    if(!SM) SM=await import('../js/sapi.js');
+    if(PH&&Date.now()-phAt<3e5) return PH;
+    const rows=await SM.all('/rest/v1/followup_staff?select=id,phone,guardian_name,guardian_phone&order=id.asc');
+    PH=new Map(rows.map(r=>[String(r.id),r])); phAt=Date.now(); return PH;
+  }
+  const errTxt=e=>SM&&SM.errMsg?SM.errMsg(e):'تعذّر تحميل الأرقام.';
+  function ctx(){
+    if(!LIVE.RO) return null;
+    const m=liveModel(); if(!m.scope) return null;
+    const L=liveStudents(m,true), by=new Map();
+    L.students.forEach((s,i)=>by.set(String(s.id),{k:'s',s,i}));
+    L.unsolved.forEach(u=>{ if(!by.has(String(u.id))) by.set(String(u.id),{k:'u',s:u}); });
+    return {title:m.scope.title||'',n:L.students.length,tot:L.allChapters.length,by,order:[...L.students,...L.unsolved]};
+  }
+  function msg(c,id,who,gname){
+    const e=c.by.get(String(id)); if(!e) return '';
+    const f=first(e.s.name), g=who==='g'?`سلام ونعمة يا ${String(gname||'').trim()||'ولي الأمر'}، بخصوص ${f} ❤️`:`سلام ونعمة يا ${f} ❤️`;
+    const v=e.k==='s'?{'{السفر}':c.title,'{الدرجة}':`${e.s.totalScore}/${e.s.totalMax}`,'{النسبة}':e.s.pct+'%','{الالتزام}':`${e.s.doneChapters} من ${c.tot} إصحاح${e.s.isFullCommit?' ⭐':''}`,'{الترتيب}':CFG.rk?`\n🏆 الترتيب: ${e.i+1} من ${c.n}`:''}:{'{السفر}':c.title};
+    let b=e.k==='s'?CFG.s:CFG.u; for(const k in v) b=b.split(k).join(v[k]);
+    return g+'\n'+b;
+  }
+  const url=(r,w,t)=>!r?'':w==='g'?(SM.validEG(r.guardian_phone)?SM.gWa(r.guardian_phone,t):''):(SM.validEG(r.phone)?SM.waLink(r.phone,t):'');
+  function go(u){ const a=document.createElement('a'); a.href=u; a.target='_blank'; a.rel='noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+  // الشاشة (Sheet)
+  const ov=document.createElement('div'); ov.id='waSheet'; ov.hidden=true;
+  ov.innerHTML='<div class="wa-box" role="dialog" aria-modal="true"><button type="button" class="wa-x" aria-label="إغلاق">✕</button><div id="waBody"></div></div>';
+  document.body.appendChild(ov);
+  const body=h=>{ $('waBody').innerHTML=h; };
+  const openSheet=h=>{ body(h); ov.hidden=false; };
+  const closeSheet=()=>{ ov.hidden=true; };
+  let CUR=null, AL=null, SENT=new Set(), SKEY='';
+  const sentKey=c=>'liveWaSent20|'+c.title+'|'+new Date().toISOString().slice(0,10);
+  const markSent=(c,id,w)=>{ SENT.add(id+'|'+w); ls.s(sentKey(c),JSON.stringify([...SENT])); };
+  const gradeOf=s=>s.grade&&s.grade.label!=null?s.grade.label:s.grade;
+  // رسالة لمخدوم واحد
+  async function showOne(id){
+    const c=ctx(); if(!c||!c.by.has(String(id))){ toast('لا توجد بيانات لهذا المخدوم في العرض الحالي','error'); return; }
+    const e=c.by.get(String(id)); CUR={c,mode:'one',id:String(id)};
+    openSheet(`<h3>📲 ${esc(e.s.name)}</h3><p>⏳ جاري تحميل الأرقام…</p>`);
+    try{ await phones(); }catch(x){ body(`<h3>📲 ${esc(e.s.name)}</h3><p>${esc(errTxt(x))}</p>`); return; }
+    const r=PH.get(String(id)), a=!!url(r,'s','x'), g=!!url(r,'g','x');
+    body(`<h3>📲 ${esc(e.s.name)}</h3><pre>${esc(msg(c,id,'s'))}</pre>`+(a||g?`<div class="wa-nav">${a?`<button type="button" class="wa-go" data-go="s" data-id="${esc(id)}">📲 للمخدوم</button>`:''}${g?`<button type="button" class="wa-go" data-go="g" data-id="${esc(id)}">👪 لولي الأمر</button>`:''}</div>`:'<p>مفيش رقم مسجّل للمخدوم ولا لولي الأمر.</p>'));
+  }
+  // إرسال للكل — دفعات
+  async function showAll(){
+    const c=ctx(); if(!c||!c.order.length){ toast('لا توجد بيانات للإرسال','error'); return; }
+    CUR={c,mode:'all'}; openSheet('<h3>📲 إرسال للكل</h3><p>⏳ جاري تحميل الأرقام…</p>');
+    try{ await phones(); }catch(x){ body(`<h3>📲 إرسال للكل</h3><p>${esc(errTxt(x))}</p>`); return; }
+    const list=[], noph=[];
+    c.order.forEach(s=>{ const r=PH.get(String(s.id)), it={id:String(s.id),name:s.name,grade:gradeOf(s),a:!!url(r,'s','x'),g:!!url(r,'g','x'),u:!c.by.get(String(s.id))||c.by.get(String(s.id)).k==='u'}; (it.a||it.g?list:noph).push(it); });
+    SKEY=sentKey(c); try{ SENT=new Set(JSON.parse(ls.g(SKEY)||'[]')); }catch(e){ SENT=new Set(); }
+    AL={c,list,noph,page:0};
+    const opts=[5,10,15,20,30].map(n=>`<option value="${n}"${n==CFG.size?' selected':''}>${n}</option>`).join('');
+    body(`<h3>📲 إرسال للكل — «${esc(c.title)}»</h3><div class="wa-prog" id="waProg"></div>
+<details><summary>⚙️ نص الرسالة والإعدادات</summary>
+<label>رسالة النتيجة</label><textarea id="waTs" rows="5">${esc(CFG.s)}</textarea>
+<label>رسالة اللي لم يحل</label><textarea id="waTu" rows="3">${esc(CFG.u)}</textarea>
+<small>المتغيرات: {السفر} {الدرجة} {النسبة} {الالتزام} {الترتيب}</small>
+<label class="wa-opt"><input type="checkbox" id="waRk"${CFG.rk?' checked':''}> إظهار الترتيب في الرسالة</label>
+<label>حجم الدفعة</label><select id="waSz">${opts}</select>
+<button type="button" class="wa-b" id="waRst">استرجاع النص الافتراضي</button></details>
+<div id="waList"></div><div class="wa-nav"><button type="button" class="wa-b" data-pg="-1">◀ السابقة</button><button type="button" class="wa-b" data-pg="1">الدفعة الجاية ▶</button></div>
+<div class="wa-noph" id="waNoph"></div><button type="button" class="wa-b" id="waClr">🔄 تصفير علامات الإرسال</button>`);
+    renderList();
+  }
+  const done=it=>SENT.has(it.id+'|s')||SENT.has(it.id+'|g');
+  function renderList(){
+    if(!AL) return; const {c,list,noph}=AL, sz=Math.max(1,+CFG.size||10), pages=Math.max(1,Math.ceil(list.length/sz));
+    AL.page=Math.min(Math.max(0,AL.page),pages-1);
+    const items=list.slice(AL.page*sz,AL.page*sz+sz), nDone=list.filter(done).length;
+    $('waProg').textContent=`اتبعت ${nDone} من ${list.length} — الدفعة ${AL.page+1} من ${pages}`;
+    $('waList').innerHTML=items.map(it=>{ const e=c.by.get(it.id), st=e&&e.k==='s'?`${e.s.totalScore}/${e.s.totalMax} (${e.s.pct}%)`:'لم يحل';
+      return `<div class="wa-row${done(it)?' done':''}"><div class="wa-nm">${done(it)?'✓ ':''}${esc(it.name)}<small>${esc(it.grade)} · ${esc(st)}</small></div>${it.a?`<button type="button" class="wa-go" data-go="s" data-id="${esc(it.id)}" aria-label="للمخدوم">📲</button>`:''}${it.g?`<button type="button" class="wa-go" data-go="g" data-id="${esc(it.id)}" aria-label="لولي الأمر">👪</button>`:''}</div>`; }).join('')||'<p>لا يوجد مخدومين بأرقام.</p>';
+    ov.querySelector('[data-pg="-1"]').disabled=AL.page<=0; ov.querySelector('[data-pg="1"]').disabled=AL.page>=pages-1;
+    $('waNoph').textContent=noph.length?`بدون رقم (${noph.length}): `+noph.map(x=>x.name).join('، '):'';
+  }
+  ov.addEventListener('click',e=>{
+    if(e.target===ov||e.target.closest('.wa-x')) return closeSheet();
+    const b=e.target.closest('[data-go]');
+    if(b&&CUR){ const id=b.dataset.id, w=b.dataset.go, r=PH&&PH.get(String(id)), t=msg(CUR.c,id,w,r&&r.guardian_name), u=url(r,w,t);
+      if(!u){ toast('مفيش رقم صالح','error'); return; } go(u); markSent(CUR.c,id,w); if(CUR.mode==='all') renderList(); return; }
+    const p=e.target.closest('[data-pg]'); if(p&&AL){ AL.page+=+p.dataset.pg; renderList(); return; }
+    if(e.target.id==='waRst'){ CFG.s=DEF.s; CFG.u=DEF.u; saveCfg(); $('waTs').value=CFG.s; $('waTu').value=CFG.u; return; }
+    if(e.target.id==='waClr'){ SENT=new Set(); ls.s(SKEY,'[]'); renderList(); }
+  });
+  ov.addEventListener('input',e=>{ const t=e.target;
+    if(t.id==='waTs') CFG.s=t.value; else if(t.id==='waTu') CFG.u=t.value; else if(t.id==='waRk') CFG.rk=t.checked?1:0;
+    else if(t.id==='waSz'){ CFG.size=+t.value||10; if(AL) AL.page=0; renderList(); } else return; saveCfg(); });
+  addEventListener('keydown',e=>{ if(e.key==='Escape'&&!ov.hidden) closeSheet(); });
+  // زر كل اسم (بيتضاف على أي عنصر فيه data-pid من اللوحة، بعد كل رسم)
+  let busy=false;
+  function decorate(){ wrap.querySelectorAll('[data-pid]').forEach(el=>{ if(el.querySelector('.wa-send')) return;
+    const b=document.createElement('button'); b.type='button'; b.className='wa-send'; b.dataset.id=el.dataset.pid; b.title='إرسال النتيجة على واتساب'; b.setAttribute('aria-label','إرسال النتيجة على واتساب'); b.textContent='📲'; el.appendChild(b); }); }
+  const mo=new MutationObserver(()=>{ if(busy) return; busy=true; decorate(); mo.takeRecords(); busy=false; });
+  mo.observe(wrap,{childList:true,subtree:true}); decorate();
+  wrap.addEventListener('click',e=>{ const b=e.target.closest('.wa-send'); if(!b) return; e.stopPropagation(); showOne(b.dataset.id); });
+  // زر «إرسال للكل» جنب النسخ والإكسل
+  const row=panel.querySelector('.live-exp');
+  if(row){ const b=document.createElement('button'); b.type='button'; b.id='liveWaAll'; b.textContent='📲 إرسال للكل'; b.addEventListener('click',showAll); row.appendChild(b); }
+  // PDF: نفك الارتفاع الثابت لحظة التصوير (وإلا يطلع الجدول مقصوص) ونخفي أزرار 📲
+  if(window.html2canvas&&!window.html2canvas.__wa){ const h=window.html2canvas; const w=function(el){ const t=el&&el.id==='liveTableWrap'; if(t) el.classList.add('wa-pdf2'); return Promise.resolve(h.apply(this,arguments)).finally(()=>{ if(t) el.classList.remove('wa-pdf2'); }); }; w.__wa=1; window.html2canvas=w; }
+})();
+</script>
+
 </body>
 </html>
