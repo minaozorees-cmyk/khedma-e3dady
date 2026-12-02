@@ -9,6 +9,7 @@ import {showPicker} from './picker.js';
 import {collect,notifyLocal} from './reminders.js';
 import * as SY from './sync.js';
 import {showLogin,showForgot} from './login.js';
+import {showEntry} from './entry.js';   // (v9.521) شاشة البداية
 import {setSection,setNavVisible} from './ui.js';
 import {showVotd} from './votd.js';
 import {maybeWelcome,resetWelcome} from './welcome.js';
@@ -57,17 +58,23 @@ function renderLogin(hasProfile,back){   // (v9.44) back: رجوع مخصص (ا�
   });
 }
 // (v9.40) مخدوم بلا حساب نشط: لو على الجهاز حسابات يظهر اختيار المخدوم (+ الرقم السري)، وإلا التسجيل الأول
-function renderEntry(){ if(ACC.count()>0) renderPicker(); else renderLogin(false); }
+// (v9.521) شاشة البداية: «أنا جديد» / «عندي كود» + «دخول بالإيميل» (يفتح شاشة الدخول القديمة كما هي، ورجوعها يرجّع لشاشة البداية)
+function renderStart(back){
+  const main=$('main'); main.onclick=main.onchange=main.oninput=null;
+  setNavVisible(false); hideWho(); showVotd(false); resetWelcome(); setSection('دخول');
+  showEntry(main,{onNew:()=>openGate('n'), onCode:()=>openGate('r'), onEmail:()=>renderLogin(false,()=>renderStart(back)), onBack:back||null});
+}
+function renderEntry(){ if(ACC.count()>0) renderPicker(); else renderStart(null); }
 function renderPicker(){
   const main=$('main'); main.onclick=main.onchange=main.oninput=null;
   setNavVisible(false); hideWho(); showVotd(false); resetWelcome(); setSection('اختيار المخدوم');
   showPicker(main,{onHome:renderHome});
 }
 // (v9.44) «الشاشة الرئيسية» = نفس شاشة الدخول الافتتاحية (دخول + حساب جديد + عندي كود + نسيت كلمة السر) وزر رجوع لاختيار المخدوم
-function renderHome(){ renderLogin(false,renderPicker); }
+function renderHome(){ renderStart(renderPicker); }
 function openGate(initial){
   hideWho(); showVotd(false); resetWelcome(); setSection('حساب جديد');
-  showGate($('main'),()=>{ history.replaceState(null,'','#/'); location.reload(); },{initial,onBack:renderEntry}); // إعادة تحميل: حالة الذاكرة تبدأ نظيفة للحساب الجديد
+  showGate($('main'),()=>{ history.replaceState(null,'','#/'); location.reload(); },{initial,onBack:()=>renderStart(ACC.count()>0?renderPicker:null)}); // إعادة تحميل: حالة الذاكرة تبدأ نظيفة للحساب الجديد
 }
 async function forcePw(){
   const main=$('main'); main.onclick=main.onchange=main.oninput=null;
