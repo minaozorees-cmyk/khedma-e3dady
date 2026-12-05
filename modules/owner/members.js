@@ -15,7 +15,11 @@ const FIELD_AR={name:'الاسم',grade:'الصف',gender:'الجنس',phone:'ا
 const REQ_TYPE={password_reset:'استرجاع كلمة السر',new_account:'طلب حساب',other:'طلب آخر'}, REQ_ST={pending:'معلّق',approved:'تمت الموافقة',rejected:'مرفوض',done:'تم'};
 const PW_AL='ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
 function genPw(n=10){ const lim=256-(256%PW_AL.length); let o=''; while(o.length<n){ for(const x of crypto.getRandomValues(new Uint8Array(16))){ if(x<lim&&o.length<n) o+=PW_AL[x%PW_AL.length]; } } return o; }
-const ACT_AR={promote:'ترقية الصفوف',staff_create:'إنشاء حساب',staff_set_role:'تغيير دور',staff_disable:'إيقاف حساب',staff_enable:'تفعيل حساب',soft_delete:'حذف ناعم',restore:'استرجاع',update:'تعديل',hard_delete:'حذف نهائي',INSERT:'إضافة',UPDATE:'تعديل',DELETE:'حذف'};
+const ACT_AR={promote:'ترقية الصفوف',staff_create:'إنشاء حساب',staff_set_role:'تغيير دور',staff_disable:'إيقاف حساب',staff_enable:'تفعيل حساب',soft_delete:'حذف ناعم',restore:'استرجاع',update:'تعديل',hard_delete:'حذف نهائي',INSERT:'إضافة',UPDATE:'تعديل',DELETE:'حذف',
+  create:'إنشاء حساب',relink:'ربط جهاز',login:'دخول',restore_ok:'استرجاع/ربط بالكود ✅',restore_fail:'محاولة استرجاع فاشلة',client_error:'خطأ في التطبيق'};   // (v9.522) أحداث جديدة في السجل
+// (v9.522) فلاتر السجل الجديدة (الباقي = table_name مباشرة)
+const AUD_FILTER={acct:'table_name=in.(profiles,staff)',login:'table_name=eq.sessions',err:'action=in.(client_error,restore_fail)'};
+const BAD_ACT=new Set(['client_error','restore_fail']), KIND_AR={error:'خطأ جافاسكربت',promise:'وعد مرفوض (Promise)'};
 const ROLE_AR={student:'مخدوم',servant:'خادم',priest:'كاهن',owner:'مالك'};
 const fmt=(t)=>t?new Date(t).toLocaleString('ar-EG',{dateStyle:'medium',timeStyle:'short'}):'—';
 const fmtD=(t)=>t?new Date(t).toLocaleDateString('ar-EG',{dateStyle:'medium'}):'—';
@@ -97,7 +101,7 @@ export async function mount(el,{role}={}){
     try{ S.sess=await api('/rest/v1/sessions?select=profile_id,started_at&order=started_at.desc&limit=15'); }catch(e){ S.sess=[]; }
   }
   async function loadAudit(){
-    const a=S.audit, t=a.tbl?`&table_name=eq.${a.tbl}`:'';
+    const a=S.audit, t=a.tbl?'&'+(AUD_FILTER[a.tbl]||`table_name=eq.${a.tbl}`):'';
     say('جارٍ التحميل…');
     try{
       const r=await api(`/rest/v1/audit_log?select=id,at,actor,action,table_name,row_id,detail&order=at.desc,id.desc${t}&limit=${PAGE+1}&offset=${a.page*PAGE}`);
@@ -164,7 +168,10 @@ export async function mount(el,{role}={}){
   function paintList(){
     const l=$('#list'); if(!l) return;
     const rows=S.members.filter(matches), dups=dupKeys(S.members);
-    l.innerHTML=rows.length?rows.map(m=>{
+    // (v9.522) «نشط»: الأحدث دخولاً فوق، و«لم يدخل بعد» في الآخر (بتاريخ التسجيل الأحدث)
+    if(S.f==='active'){ const ts=(m)=>{ const a=S.act.get(m.id); return a&&a.last_seen?new Date(a.last_seen).getTime():0; }; rows.sort((x,y)=>ts(y)-ts(x)||new Date(y.created_at)-new Date(x.created_at)); }
+    const sortHint=S.f==='active'&&rows.length?'<div class="hint">مرتّبون حسب آخر دخول (الأحدث أولاً)</div>':'';
+    l.innerHTML=sortHint+(rows.length?rows.map(m=>{
       const a=S.act.get(m.id), del=!!m.deleted_at, left=del?daysLeft(m):0;
       const info=`${esc(m.grade)} · ${esc(m.gender)} · سُجّل ${fmtD(m.created_at)} · ${a&&a.last_seen?'آخر دخول '+fmt(a.last_seen)+' ('+a.sessions+' جلسة)':'لم يدخل بعد'}`;
       const st=del?`<div class="warn" style="margin:6px 0">${left>0?`محذوف — باقي ${left} يوم للاسترجاع`:'انتهت مهلة الاسترجاع — جاهز للتنظيف'}</div>`:'';
@@ -172,7 +179,7 @@ export async function mount(el,{role}={}){
         :`${m.archived_at?`<button class="btn sec" style="${SB}" data-a="unarch" data-id="${m.id}">إلغاء الأرشفة</button>`:`<button class="btn sec" style="${SB}" data-a="edit" data-id="${m.id}">✏️ تعديل</button>`}<button class="btn sec" style="${SB}" data-a="newcode" data-id="${m.id}">🔄 كود جديد</button><button class="x" data-a="del" data-id="${m.id}">🗑 حذف</button>`;
       return `<div class="card2"><div class="row" style="border:0;padding:0"><b>${esc(m.name)}</b><span class="badge ${del?'off':'on'}">${del?'محذوف':m.archived_at?'مؤرشف':'نشط'}</span>${!del&&!m.archived_at&&dups.has(normName(m.name))?'<span class="badge" style="background:#a33;color:#fff" title="افتح «الأسماء المكررة»">👯 اسم مكرر</span>':''}</div>
         <div class="k">${info}</div>${studentBox({phone:m.phone,name:m.name,tpl:loadFuTpl()})}${guardianBox({phone:m.guardian_phone,name:m.guardian_name,student:m.name,tpl:loadGTpl('fuMsgG')})}${codeRow(m)}${svBox(m)}${st}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${btns}</div>${S.sel===m.id&&!del?editor(m):''}</div>`;
-    }).join(''):'<div class="hint">لا توجد نتائج.</div>';
+    }).join(''):'<div class="hint">لا توجد نتائج.</div>');
   }
   function dist(title,map,total){
     const es=[...map.entries()].sort((a,b)=>b[1]-a[1]);
@@ -190,19 +197,44 @@ export async function mount(el,{role}={}){
   }
   function target(r){
     const d=r.detail||{};
+    if(r.table_name==='sessions') return 'مخدوم: '+(d.name||(byId(r.row_id)&&byId(r.row_id).name)||String(r.row_id).slice(0,8));
+    if(r.table_name==='client_errors') return (d.name?'مخدوم: '+d.name+' · ':'')+String(d.page||'');
+    if(r.table_name==='restore_attempts') return 'جهاز: '+(d.device||'—');
     if(r.table_name==='profiles'){ const m=byId(r.row_id); return 'مخدوم: '+(d.name||(m&&m.name)||String(r.row_id).slice(0,8)); }
     if(r.table_name==='messages') return 'رسالة';
     if(r.table_name==='staff') return 'حساب: '+((r.detail||{}).target||String(r.row_id).slice(0,8))+((r.detail||{}).new_role?' ← '+({servant:'خادم',priest:'كاهن'})[(r.detail||{}).new_role]:'');
     if(r.action==='promote') return 'كل المخدومين'+((r.detail||{}).label?' ('+r.detail.label+')':'');
     return 'سفر: '+r.row_id;
   }
+  // (v9.522) تفاصيل كل حدث (تظهر بالضغط على السطر): قيم قبل/بعد، تفاصيل الخطأ، وقت الجلسة… (الأرقام والأكواد مش بتتسجّل في السجل أصلاً)
+  const AV=(f,v)=>v===null||v===undefined||v===''?'—':(f==='deleted_at'||f==='archived_at'?fmt(v):String(v));
+  function detailHtml(r){
+    const d=r.detail||{}, L=[];
+    const add=(k,v)=>{ if(v!==undefined&&v!==null&&v!=='') L.push(`<div class="k"><b>${esc(k)}:</b> ${esc(String(v))}</div>`); };
+    add('المنفذ',d.email||ROLE_AR[d.role]);
+    if(r.action==='login') add('بدأت الجلسة',fmt(d.started_at));
+    if(r.action==='create'||r.action==='hard_delete'){ add('الاسم',d.name); add('الصف',d.grade); add('الجنس',d.gender); }
+    const chg=Array.isArray(d.changed)?d.changed.filter(c=>c!=='name_norm'||!d.changed.includes('name')):[];
+    const vals=d.new&&typeof d.new==='object'?Object.keys(d.new):[];
+    for(const f of vals) L.push(`<div class="k"><b>${esc(FIELD_AR[f]||f)}:</b> ${esc(AV(f,(d.old||{})[f]))} ← ${esc(AV(f,d.new[f]))}</div>`);
+    const rest=chg.filter(c=>!vals.includes(c)).map(c=>FIELD_AR[c]||c);
+    if(rest.length) add(vals.length?'حقول أخرى (القيم غير مسجّلة)':'الحقول المتغيّرة',rest.join('، '));
+    if(r.action==='client_error'){
+      add('نوع الخطأ',KIND_AR[d.kind]||d.kind); add('الرسالة',d.message); add('الصفحة',d.page); add('النسخة',d.version); add('الجهاز',d.ua);
+      if(d.stack) L.push(`<pre dir="ltr" style="white-space:pre-wrap;word-break:break-all;font-size:.7rem;margin:4px 0;text-align:left">${esc(String(d.stack))}</pre>`);
+    }
+    add('رقم الحدث',r.id);
+    return L.join('');
+  }
   function paintAudit(b){
-    const a=S.audit;
-    b.innerHTML=`<div class="fld"><select id="atbl"><option value=""${a.tbl?'':' selected'}>كل الأحداث</option><option value="profiles"${a.tbl==='profiles'?' selected':''}>المخدومون</option><option value="books"${a.tbl==='books'?' selected':''}>الأسفار</option><option value="messages"${a.tbl==='messages'?' selected':''}>الرسائل</option></select></div>
+    const a=S.audit, sel=(k)=>a.tbl===k?' selected':'';
+    b.innerHTML=`<div class="fld"><select id="atbl"><option value=""${a.tbl?'':' selected'}>كل الأحداث</option><option value="acct"${sel('acct')}>حركة الحسابات</option><option value="login"${sel('login')}>الدخول</option><option value="err"${sel('err')}>الأخطاء</option><option value="profiles"${sel('profiles')}>المخدومون</option><option value="books"${sel('books')}>الأسفار</option><option value="messages"${sel('messages')}>الرسائل</option></select></div>
+      <div class="hint">اضغط على أي سطر لعرض تفاصيله.</div>
       <div class="card2">${a.rows.length?a.rows.map(r=>{
-        const d=r.detail||{}, who=d.email||ROLE_AR[d.role]||'—';
+        const d=r.detail||{}, who=d.email||ROLE_AR[d.role]||'—', bad=BAD_ACT.has(r.action);
         const ch=Array.isArray(d.changed)?d.changed.filter(c=>c!=='name_norm'||!d.changed.includes('name')).map(c=>FIELD_AR[c]||c).join('، '):'';
-        return `<div class="row"><div><b>${esc(ACT_AR[r.action]||r.action)}</b> ${esc(target(r))}<div class="k">${esc(who)}${ch?' · '+esc(ch):''}</div></div><small>${fmt(r.at)}</small></div>`;
+        const sub=r.action==='client_error'?String(d.message||'').slice(0,90):who+(ch?' · '+ch:'');
+        return `<details class="row" style="display:block;padding:8px 0"><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><b${bad?' style="color:#c0392b"':''}>${esc(ACT_AR[r.action]||r.action)}</b> ${esc(target(r))}<div class="k">${esc(sub)}</div></div><small>${fmt(r.at)}</small></summary><div style="margin-top:6px">${detailHtml(r)}</div></details>`;
       }).join(''):'<div class="hint">لا توجد أحداث.</div>'}</div>
       <div style="display:flex;gap:8px;justify-content:space-between;align-items:center"><button class="btn sec" style="${SB}" data-a="apage" data-d="-1"${a.page?'':' disabled'}>السابق</button><span class="hint">صفحة ${a.page+1}</span><button class="btn sec" style="${SB}" data-a="apage" data-d="1"${a.more?'':' disabled'}>التالي</button></div>`;
   }
