@@ -344,6 +344,21 @@ export async function inboxFetch(profileId){
     return r.ok?await r.json():null;
   }catch(e){ return null; }
 }
+// ===== (v9.523) الثلاثة الأوائل لكل سفر جاري (حسابي): RPC top3_for_books. يرجع {bookId:[{pos,name,grade,score,total,done}]} أو null (أوفلاين/فشل مؤقت) أو false (الدالة مش موجودة: 404) =====
+// السيرفر بيرجّع أول ٣ بس وبدون وقت الحل. أي فشل = null والمستدعي يكمّل بالكاش.
+export async function top3Fetch(bookIds){
+  const ids=[...new Set((Array.isArray(bookIds)?bookIds:[]).map(String).filter(Boolean))].slice(0,6);
+  if(!ids.length||!enabled()||offline()) return null;
+  try{ try{ await ensureClaim(); }catch(e){}
+    const r=await api('/rest/v1/rpc/top3_for_books',{method:'POST',body:{p_books:ids}});
+    if(r.status===404) return false;   // الدالة مش موجودة على السيرفر (اتشالت بالرجوع أو الـSQL ما اتشغّلش): المستدعي يمسح الكاش ويخفي الكارت
+    if(!r.ok) return null;
+    const rows=await r.json(); if(!Array.isArray(rows)) return null;
+    const out={}; ids.forEach((b)=>{ out[b]=[]; });
+    for(const x of rows){ if(x&&out[x.book_id]&&x.pos>=1&&x.pos<=3) out[x.book_id].push({pos:Number(x.pos),name:String(x.name||''),grade:String(x.grade||''),score:Number(x.score)||0,total:Number(x.total)||0,done:Number(x.done)||0}); }
+    return out;
+  }catch(e){ return null; }
+}
 // ===== (v9.2) طلبات "نسيت كلمة السر": INSERT مفتوح للـanon (سياسة RLS بشروط)، بلا قراءة. =====
 export async function submitRequest({type='password_reset',name='',contact='',message=''}){
   if(!enabled()) return {ok:false,reason:'unavailable'};
