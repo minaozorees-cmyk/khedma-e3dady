@@ -1,0 +1,53 @@
+// (v9.523) «حسابي» للمخدوم: 🏆 الثلاثة الأوائل في السفر الجاري + 📊 تقدمي. أي فشل = الكروت تختفي وباقي الصفحة شغّال.
+// الرسم من الكاش المحلي فوراً (يشتغل أوفلاين)، وبعدين التحديث من السيرفر لو فيه نت. الأسماء والدرجات بس، من غير وقت الحل.
+import * as SY from '../../js/sync.js';
+import * as AC from '../../js/access.js';
+import * as R from '../../js/results.js';
+import * as db from '../../js/db.js';
+import * as LG from '../../js/chmap-logic.js';
+import {esc} from '../../js/consts.js';
+import * as T from '../../js/top3-logic.js';
+
+const KEY='top3';
+const readCache=async()=>{ try{ const c=await db.get(KEY); return c&&typeof c==='object'&&c.rows&&typeof c.rows==='object'?c:{at:0,rows:{}}; }catch(e){ return {at:0,rows:{}}; } };
+
+export async function mountTop3(box,{profile,books,attempts}){
+  if(!box||!profile) return;
+  const hide=()=>{ box.innerHTML=''; box.style.display='none'; };
+  try{
+    AC.setSolved(attempts);
+    const cur=T.currentBooks(books,AC,LG,AC.now());
+    if(!cur.length) return hide();
+    const meKey=T.keyOf(profile.name,profile.grade);
+    let sel=0, cache=await readCache(), live=null;   // live = آخر رد من السيرفر في الجلسة دي (null = لسه/تعذّر)
+    const rowsFor=(b)=>live&&Array.isArray(live[b.id])?live[b.id]:(Array.isArray(cache.rows[b.id])?cache.rows[b.id]:null);
+    const paint=()=>{
+      const b=cur[sel]||cur[0], rows=rowsFor(b);
+      const items={};   // أول محاولة لكل إصحاح من نتايج الجهاز (نفس مصدر «تقدم الامتحانات»)
+      const book=books.find((x)=>x.id===b.id);
+      for(const c of (book&&book.chapters)||[]){ const s=R.summary(attempts,b.id,c.chapterNum); if(s.first) items[c.chapterNum]={score:s.first.score,total:s.first.total}; }
+      let pod='';
+      if(rows&&rows.length) pod=T.podiumHtml(rows,{opened:b.opened,meKey,esc});
+      else if(rows) pod='<div class="t3-empty">لسه محدش حلّ إصحاح في «'+esc(b.title)+'».<br>كن أول واحد يظهر هنا 🏆</div>';   // [] = السيرفر ردّ ومفيش نتايج
+      // rows===null = مفيش كاش ولا رد (أوفلاين/الخدمة لسه ما اتجهّزتش): نخفي الثلاثة الأوائل بس ونسيب «تقدمي»
+      box.style.display='';
+      box.innerHTML=T.chipsHtml(cur,sel,esc)+
+        (pod?'<div class="t3-sec">🏆 الثلاثة الأوائل — '+esc(b.title)+'</div>'+pod:'')+
+        '<div class="t3-sec">📊 تقدمي — '+esc(b.title)+'</div><div class="t3-prog">'+T.progressHtml({name:profile.name,title:b.title,n:b.n,items,rank:rows?T.myRank(rows,meKey):-1,esc})+'</div>';
+    };
+    box.onclick=(e)=>{ const c=e.target.closest&&e.target.closest('[data-t3b]'); if(!c) return; const i=Number(c.dataset.t3b); if(Number.isInteger(i)&&i>=0&&i<cur.length&&i!==sel){ sel=i; paint(); } };
+    paint();
+    // تحديث من السيرفر في الخلفية (مرة واحدة لكل فتح للصفحة). الفشل بيسيب الكاش زي ما هو.
+    if(typeof SY.top3Fetch==='function'){
+      const fresh=await SY.top3Fetch(cur.map((b)=>b.id)).catch(()=>null);
+      if(fresh===false&&box.isConnected!==false){   // الدالة اتشالت من السيرفر (رجوع/لسه ما اتشغّلتش): امسح الكاش القديم عشان أسماء قديمة ما تفضلش ظاهرة
+        cache={at:0,rows:{}}; live=null; try{ await db.set(KEY,cache); }catch(e){}
+        paint();
+      } else if(fresh&&box.isConnected!==false){
+        live=fresh; cache={at:Date.now(),rows:{...cache.rows,...fresh}};
+        try{ await db.set(KEY,cache); }catch(e){}
+        paint();
+      }
+    }
+  }catch(e){ hide(); }
+}

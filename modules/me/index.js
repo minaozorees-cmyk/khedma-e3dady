@@ -14,6 +14,7 @@ import * as CE from '../../js/celebrate.js';
 import * as PUSH from '../../js/push.js';
 import {esc} from '../../js/consts.js';
 import {APP_VERSION} from '../../js/version.js';   // (v9.497)
+import {mountTop3} from './top3.js';   // (v9.523) الثلاثة الأوائل + تقدمي
 
 const ar=(v)=>D.n(v);
 function agpeyaStats(S){
@@ -66,6 +67,7 @@ export async function mount(el){
       <div class="hint">${allChapters?'تم تسجيل نتيجة امتحان على الجهاز لـ '+ar(doneCount)+' من '+ar(allChapters)+' إصحاح متاح في ملفات الامتحانات. النسبة تقيس وجود نتيجة، لا إتقان السفر.':'تعذر حساب تقدم الامتحانات من ملفات الامتحان المتاحة.'}</div>
       <button class="btn" data-go="books">📖 افتح المسابقة</button>
     </div>
+    <div id="t3box" class="t3" style="display:none"></div>
     <div class="card2"><b>▶️ كمّل من حيث وقفت</b>
       ${activeSession?`<p>${esc(examName)}</p><button class="btn" data-go="books">استكمال الامتحان المفتوح</button>`:
         lastBook?`<p>${esc(lastBook.title)} — إصحاح ${ar(last.n)}</p><button class="btn" data-go="library">كمّل القراءة</button>`:
@@ -107,6 +109,7 @@ export async function mount(el){
     if(v===false) x.className='warn'; }).catch(()=>{});
   { const sb=el.querySelector('#snd'); if(sb) sb.onclick=()=>{ CE.setSound(!CE.soundOn()); sb.textContent=sndLabel(); if(CE.soundOn()) CE.tone(); }; }
   const $=(s)=>el.querySelector(s), msg=(t)=>{ const m=$('#bm'); if(m) m.textContent=t; };
+  mountTop3($('#t3box'),{profile:p,books,attempts}).catch(()=>{});   // (v9.523) في الخلفية؛ أي فشل يخفي الكروت بس
   el.onclick=(e)=>{ const t=e.target.closest('[data-go]'); if(t) location.hash='#/'+t.dataset.go; };
   const doExport=(share)=>async()=>{ try{ await B.exportFile(share); msg('تم حفظ النسخة ✅'); }catch(e){ if(e&&e.name!=='AbortError') msg('تعذّر حفظ الملف'); } };
   $('#bx').onclick=doExport(false); const bs=$('#bs'); if(bs) bs.onclick=doExport(true);
