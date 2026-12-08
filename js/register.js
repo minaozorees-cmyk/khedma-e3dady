@@ -45,9 +45,29 @@ export function showGate(root,done,opts={}){
       body.querySelectorAll('.err').forEach(x=>x.textContent='');
       for(const k in er) body.querySelector('#e_'+k).textContent=er[k];
       if(Object.keys(er).length){ const f=body.querySelector('.err:not(:empty)'); f&&f.scrollIntoView({block:'center'}); return; }
+      // (v9.524) تحقق محلي: نفس الاسم أو نفس التليفون على هذا الجهاز بالفعل؟ منع صريح (مش تحذير) لأنه نفس الجهاز فعلاً.
+      const nChk=A.normName(d.name), phChk=A.normPhoneEG(d.phone);
+      const dupLocal=(await ACC.allProfiles()).some(p=>A.normName(p.name)===nChk||(p.phone&&A.normPhoneEG(p.phone)===phChk));
+      if(dupLocal){
+        const m=body.querySelector('#e_name'); if(m) m.textContent='عندك حساب بنفس الاسم أو الرقم على هذا الجهاز بالفعل. اضغط «عندي كود» فوق بدل تسجيل حساب جديد.';
+        body.querySelector('#name').scrollIntoView({block:'center'}); return;
+      }
       askPersist();   // (v9.493) من ضغطة المخدوم نفسها، وقبل ما نحفظ الحساب
-      let p; try{ p=await A.register(d); }catch(e){ const m=body.querySelector('#e_name'); if(m) m.textContent=e&&e.message==='full'?'وصلت للحد الأقصى (٣ حسابات) على هذا الجهاز.':'تعذّر التسجيل، جرّب تاني.'; return; }
-      showCode(p);
+      const finish=async()=>{
+        let p; try{ p=await A.register(d); }catch(e){ const m=body.querySelector('#e_name'); if(m) m.textContent=e&&e.message==='full'?'وصلت للحد الأقصى (٣ حسابات) على هذا الجهاز.':'تعذّر التسجيل، جرّب تاني.'; return; }
+        showCode(p);
+      };
+      // (v9.524) تحذير سيرفر: الرقم مسجّل بحساب موجود على جهاز تاني؟ تحذير بس وليس منعاً (ممكن يكون رقم ولي أمر مشترك بين إخوة).
+      let taken=null; try{ taken=await A.phoneTaken(phChk); }catch(e){}
+      if(taken===true){
+        body.innerHTML=`<div class="warn">⚠️ الرقم ده مسجّل بحساب موجود بالفعل. لو ده انت، اضغط «عندي كود» واسترجع حسابك القديم بدل ما تعمل حساب جديد. لو الرقم رقم ولي أمرك ومسجّل بيه أخ/أخت تانية، ممكن تكمّل عادي.</div>
+          <button class="btn" id="goAnyway">تسجيل حساب جديد برضه</button>
+          <button class="btn sec" id="goCode">عندي كود</button>`;
+        body.querySelector('#goCode').onclick=()=>tab('r');
+        body.querySelector('#goAnyway').onclick=finish;
+        return;
+      }
+      await finish();
     };
   }
   const lockFlow=()=>{ const t=root.querySelector('.tabs2'); if(t) t.style.display='none'; const g=root.querySelector('#gBack'); if(g) g.style.display='none'; }; // بعد إنشاء الحساب: لا رجوع/تبديل تبويب وسط الخطوات

@@ -263,6 +263,19 @@ export async function remoteRestore(name,code){
   }catch(e){ return {error:'offline'}; }
 }
 
+// (v9.524) فحص تليفون قبل تسجيل جديد (تحذير بس، مش منع). يرجع true/false/null (null = تعذّر الفحص: أوفلاين/خطأ/الدالة لسه مش منشورة).
+export async function remotePhoneCheck(phone){
+  if(!enabled()) return null;
+  if(typeof navigator!=='undefined'&&navigator.onLine===false) return null;
+  try{
+    const go=(a)=>fetch(BASE+'/functions/v1/'+FN['phone-check'],{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+a.access,'Content-Type':'application/json'},body:JSON.stringify({phone})});
+    let r=await go(await token()); if(r.status===401) r=await go(await token(true));
+    let j={}; try{ j=await r.json(); }catch(e){}
+    if(!r.ok||typeof j.exists!=='boolean') return null;
+    return j.exists;
+  }catch(e){ return null; }
+}
+
 // ===== (v6) دخول الخادم/المالك =====
 // email+password حقيقي (ليس مجهولاً). الدور يُقرأ من app_metadata.role في الـJWT الذي أصدره Supabase؛ لا يمكن للمستخدم تعيينه.
 // كلمة السر لا تُخزَّن أبداً؛ نخزّن فقط access/refresh في kv.staff (يُمسح بالخروج). الصلاحيات الفعلية تفرضها RLS مهما عُدّل في الواجهة.
@@ -655,6 +668,7 @@ export async function claimForRestore(p){
   }catch(e){ return null; }
 }
 if(typeof A.setClaimHook==='function') A.setClaimHook(claimForRestore);
+if(typeof A.setPhoneCheckHook==='function') A.setPhoneCheckHook(remotePhoneCheck);
 // عند فتح التطبيق (بيتنادى من init() تحت): نحيي مهام 42501 (لو مفيش «محتاج كود») والجولة اللي بعدها (فيها ensureClaim) بتشتغل لوحدها
 function bootRevive(){ try{ setTimeout(()=>{ reviveDeadTasks().catch(()=>{}); },3000); }catch(e){} }
 

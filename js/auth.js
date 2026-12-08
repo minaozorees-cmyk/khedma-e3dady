@@ -55,6 +55,9 @@ export const logout=()=>ACC.clearActive(); // تبديل المخدوم: لا ي
 let remote=null; export const setRemoteRestore=(fn)=>{ remote=fn; };
 // (v9.498) sync.js بيربطها: async (profile)=>true|false|null. true = السيرفر ربط الجهاز بالحساب، false = رفض (كود اتغيّر/حساب محذوف/قفل مؤقت)، null = ما نعرفش (نت/خطأ/الحساب لسه ما اترفعش). حقن (hook) عشان ما نعملش import دائري.
 let claimHook=null; export const setClaimHook=(fn)=>{ claimHook=fn; };
+// (v9.524) فحص سيرفر: الرقم ده مسجّل بحساب موجود قبل كده؟ sync.js بيربطها: async (phone)=>true|false|null (null = تعذّر الفحص/أوفلاين، ما نمنعش التسجيل). تحذير بس وليس منعاً.
+let phoneCheckHook=null; export const setPhoneCheckHook=(fn)=>{ phoneCheckHook=fn; };
+export async function phoneTaken(phone){ if(!phoneCheckHook) return null; try{ return await phoneCheckHook(phone); }catch(e){ return null; } }
 export async function restore(name,code){
   const c=normCode(code), n=normName(name);
   for(const p of await ACC.allProfiles()){ // الحساب موجود على الجهاز أصلاً: نفتحه (الكود هو المفتاح الرئيسي)

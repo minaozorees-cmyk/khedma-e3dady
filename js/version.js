@@ -15,4 +15,5 @@
 // v9.521: شاشة بداية فوق شاشة الدخول (js/entry.js جديد + js/router.js): «أنا جديد — أول مرة» / «عندي كود — دخلت قبل كده» ذهبيين + «دخول بالإيميل» يفتح شاشة الدخول القديمة كما هي
 // v9.522: لوحة المالك — «نشط» مرتّب بآخر دخول + «السجل» موسّع: حركة الحسابات (قيم قبل/بعد) والدخول والأخطاء (أخطاء التطبيق + الاسترجاع الفاشل) بتفاصيل تنفتح بالضغط (modules/owner/members.js + js/errlog.js + SQL 20261202_audit_activity.sql)
 // v9.523: «حسابي» للمخدوم — 🏆 الثلاثة الأوائل (كل الصفوف) في السفر الجاري + 📊 تقدمي بكروت الإصحاحات؛ من غير وقت الحل (js/top3-logic.js + modules/me/top3.js + sync.js top3Fetch + SQL top3_for_books خارج الزيب)
-export const APP_VERSION='v9.523';
+// v9.524: إصلاح الدخول المتكرر (الحساب النشط من sessionStorage لـlocalStorage، js/accounts.js) + منع/تحذير التسجيل المكرر (فحص محلي بالاسم/التليفون على نفس الجهاز في js/register.js + تحذير سيرفر اختياري عبر Edge Function جديدة "phone-check" + RPC phone_exists_svc، خارج الزيب)
+export const APP_VERSION='v9.524';

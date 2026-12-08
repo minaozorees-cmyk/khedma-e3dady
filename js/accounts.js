@@ -1,7 +1,8 @@
 // (v9.40) حسابات المخدومين على نفس الجهاز (حتى ٣) + الرقم السري المحلي لكل حساب.
 // - قائمة الحسابات في kv.accounts: [{id,name,addedAt,pin:{s,h}|null}]. بيانات كل حساب تحت 'u:<id>:*' (db.js يفصلها تلقائياً).
-// - الحساب النشط يعيش في sessionStorage فقط (تبديل = إعادة تحميل الصفحة، فتبدأ كل متغيرات الذاكرة نظيفة).
-//   لو على الجهاز حساب واحد يُفتح تلقائياً؛ لو أكثر يظهر اختيار الحساب (+ الرقم السري إن وُجد) عند كل فتح جديد للتطبيق.
+// - الحساب النشط (v9.524) يعيش في localStorage (قبل كده sessionStorage، وكان بيتمسح مع كل إغلاق/فتح للتطبيق فيرجع لشاشة
+//   اختيار الحساب كل مرة — ده سبب شكوى «الدخول المتكرر»). دلوقتي بيفضل متذكَّر عبر إعادة الفتح، ولا يترك إلا بتبديل صريح.
+//   لو على الجهاز حساب واحد يُفتح تلقائياً؛ لو أكثر يُفتح آخر حساب كان نشطاً، وأول مرة بس (أو بعد تبديل صريح) يظهر الاختيار.
 // - الرقم السري: ٤ أرقام، يُخزَّن محلياً كـSHA-256 مع salt ولا يُرسل للسيرفر. هو قفل واجهة (يمنع فضول الأخوة)، لا تشفير للبيانات.
 import * as db from './db.js';
 import {isIOS,askPersist} from './persist.js';   // (v9.493)
@@ -36,7 +37,7 @@ async function migrate(){
   await db.setRaw('acctMig',1);
 }
 function pick(){
-  let v=null; try{ v=sessionStorage.getItem(SS); }catch(e){}
+  let v=null; try{ v=localStorage.getItem(SS); }catch(e){}
   if(v==='') return null;                               // تبديل صريح: شاشة الاختيار
   if(v&&find(v)) return v;
   return data.list.length===1?data.list[0].id:null;      // حساب واحد = دخول تلقائي
@@ -62,8 +63,8 @@ export const count=()=>data.list.length;
 export const has=(id)=>!!find(id);
 export const hasPin=(id)=>!!(find(id)&&find(id).pin);
 export const activeId=()=>db.getScope()||null;
-export function setActive(id){ try{ sessionStorage.setItem(SS,id); }catch(e){} db.setScope(id); }
-export function clearActive(){ try{ sessionStorage.setItem(SS,''); }catch(e){} db.setScope(''); }
+export function setActive(id){ try{ localStorage.setItem(SS,id); }catch(e){} db.setScope(id); }
+export function clearActive(){ try{ localStorage.setItem(SS,''); }catch(e){} db.setScope(''); }
 
 export const profileOf=(id)=>db.getAt(id,'profile');
 export const saveProfile=(p)=>db.setAt(p.id,'profile',p);
