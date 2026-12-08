@@ -2,6 +2,7 @@
 import * as A from './auth.js';
 import * as ACC from './accounts.js';
 import {needsInstall,askPersist} from './persist.js';   // (v9.493)
+import {SERVANT_PHONE} from './consts.js';   // (v9.525)
 const GRADES=['الأول الإعدادي','الثاني الإعدادي','الثالث الإعدادي'];
 const esc=(s)=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -38,6 +39,7 @@ export function showGate(root,done,opts={}){
     ${field('email','الإيميل','<input id="email" type="email" dir="ltr" autocomplete="off">',1)}
     ${field('guardianName','اسم ولي الأمر','<input id="guardianName" autocomplete="off">',1)}
     ${field('guardianPhone','تليفون ولي الأمر','<input id="guardianPhone" type="tel" inputmode="tel" dir="ltr" autocomplete="off">',1)}
+    <div class="warn" id="gateErr" style="display:none"></div>
     <button class="btn" id="go">تسجيل</button>`;
     body.querySelector('#go').onclick=async()=>{
       const d={}; ['name','phone','grade','gender','email','guardianName','guardianPhone'].forEach(k=>d[k]=body.querySelector('#'+k).value);
@@ -45,29 +47,62 @@ export function showGate(root,done,opts={}){
       body.querySelectorAll('.err').forEach(x=>x.textContent='');
       for(const k in er) body.querySelector('#e_'+k).textContent=er[k];
       if(Object.keys(er).length){ const f=body.querySelector('.err:not(:empty)'); f&&f.scrollIntoView({block:'center'}); return; }
-      // (v9.524) تحقق محلي: نفس الاسم أو نفس التليفون على هذا الجهاز بالفعل؟ منع صريح (مش تحذير) لأنه نفس الجهاز فعلاً.
-      const nChk=A.normName(d.name), phChk=A.normPhoneEG(d.phone);
-      const dupLocal=(await ACC.allProfiles()).some(p=>A.normName(p.name)===nChk||(p.phone&&A.normPhoneEG(p.phone)===phChk));
-      if(dupLocal){
-        const m=body.querySelector('#e_name'); if(m) m.textContent='عندك حساب بنفس الاسم أو الرقم على هذا الجهاز بالفعل. اضغط «عندي كود» فوق بدل تسجيل حساب جديد.';
-        body.querySelector('#name').scrollIntoView({block:'center'}); return;
-      }
+      const go=body.querySelector('#go'), gerr=body.querySelector('#gateErr');
+      if(gerr){ gerr.style.display='none'; gerr.innerHTML=''; }
+      // (v9.525) ١) فحص محلي: نفس الاسم + نفس الصف على هذا الجهاز؟ ← يدخل على حسابه (من غير أي طلب للمالك)
+      const mine=A.localDup(await ACC.allProfiles(),d.name,d.grade);
+      if(mine){ showLocalDup(d); return; }
       askPersist();   // (v9.493) من ضغطة المخدوم نفسها، وقبل ما نحفظ الحساب
-      const finish=async()=>{
-        let p; try{ p=await A.register(d); }catch(e){ const m=body.querySelector('#e_name'); if(m) m.textContent=e&&e.message==='full'?'وصلت للحد الأقصى (٣ حسابات) على هذا الجهاز.':'تعذّر التسجيل، جرّب تاني.'; return; }
-        showCode(p);
-      };
-      // (v9.524) تحذير سيرفر: الرقم مسجّل بحساب موجود على جهاز تاني؟ تحذير بس وليس منعاً (ممكن يكون رقم ولي أمر مشترك بين إخوة).
-      let taken=null; try{ taken=await A.phoneTaken(phChk); }catch(e){}
-      if(taken===true){
-        body.innerHTML=`<div class="warn">⚠️ الرقم ده مسجّل بحساب موجود بالفعل. لو ده انت، اضغط «عندي كود» واسترجع حسابك القديم بدل ما تعمل حساب جديد. لو الرقم رقم ولي أمرك ومسجّل بيه أخ/أخت تانية، ممكن تكمّل عادي.</div>
-          <button class="btn" id="goAnyway">تسجيل حساب جديد برضه</button>
-          <button class="btn sec" id="goCode">عندي كود</button>`;
-        body.querySelector('#goCode').onclick=()=>tab('r');
-        body.querySelector('#goAnyway').onclick=finish;
-        return;
-      }
-      await finish();
+      // (v9.525) ٢) فحص السيرفر (الاسم + الصف على جهاز تاني؟). الزرار بيتعطّل أثناء الفحص بس؛ لو فشل بيرجع شغّال والمخدوم بيضغط «تسجيل» تاني بنفسه (مفيش إعادة محاولة تلقائية)
+      if(go) go.disabled=true;
+      let g; try{ g=await A.dupGate({name:d.name.trim(),grade:d.grade,phone:A.normPhoneEG(d.phone)}); }catch(e){ g={state:'unavailable'}; }
+      if(go) go.disabled=false;
+      await afterGate(d,g);
+    };
+  }
+  // (v9.525) نتيجة البوابة: free/skip ← تسجيل عادي | approved ← تسجيل بموافقة المالك | pending ← انتظار | rejected ← استرجع بالكود | unavailable ← وقف
+  async function afterGate(d,g){
+    const st=g&&g.state;
+    if(st==='free'||st==='skip') return finish(d);
+    if(st==='approved') return finish(d,g.id);
+    if(st==='pending'||st==='rejected') return showDupWait(d,g);
+    const gerr=body.querySelector('#gateErr');
+    const msg=`تعذّر التحقق من البيانات دلوقتي. من فضلك كلم الخادم المسؤول عنك عشان يسجلك. ${phoneLink()}`;
+    if(gerr){ gerr.innerHTML=msg; gerr.style.display=''; gerr.scrollIntoView&&gerr.scrollIntoView({block:'center'}); }
+  }
+  const phoneLink=()=>`<a href="tel:${SERVANT_PHONE.replace(/\D/g,'')}" dir="ltr">${esc(SERVANT_PHONE)}</a>`;
+  async function finish(d,reqId){
+    let p; try{ p=await A.register(d); }catch(e){ const m=body.querySelector('#e_name'); if(m) m.textContent=e&&e.message==='full'?'وصلت للحد الأقصى (٣ حسابات) على هذا الجهاز.':'تعذّر التسجيل، جرّب تاني.'; return; }
+    if(reqId) A.dupConsume(reqId).catch(()=>{});   // موافقة المالك اتستخدمت: نعلّمها مستهلكة (best-effort)
+    showCode(p);
+  }
+  // (v9.525) حساب محلي بنفس الاسم + الصف: ننقله لـ«عندي كود» والاسم متعبّي (بدون طلب للمالك)
+  function showLocalDup(d){
+    body.innerHTML=`<div class="warn">إنت عندك حساب بنفس الاسم ده على الجهاز.</div>
+      <button class="btn" id="goLocal">اضغط هنا للدخول عليه</button>
+      <button class="btn sec" id="backNew">رجوع</button>`;
+    body.querySelector('#goLocal').onclick=()=>{ tab('r'); const rn=body.querySelector('#rn'); if(rn) rn.value=d.name.trim(); };
+    body.querySelector('#backNew').onclick=()=>tab('n');
+  }
+  // (v9.525) الاسم+الصف موجودين على السيرفر: طلب للمالك (معلّق/مرفوض). «تحقق من الرد» بيسأل البوابة تاني (نفس الطلب، مش طلب جديد)
+  function showDupWait(d,g){
+    const rej=g.state==='rejected', exp=!rej&&g.expired;
+    body.innerHTML=`<div class="warn">${rej
+      ?'الاسم ده متسجّل قبل كده، والمالك ما وافقش على حساب جديد. استرجع حسابك بالكود.'
+      :exp?`طلبك معلّق، كلّم الخادم المسؤول عنك. ${phoneLink()}`
+      :'الاسم ده متسجّل قبل كده. لو ده حسابك، اطلب كود الاسترجاع من خادمك. أو استنى موافقة المالك على حساب جديد.'}</div>
+      <button class="btn" id="goCode">عندي كود</button>
+      ${rej?'':'<button class="btn sec" id="recheck">تحقق من الرد</button>'}
+      <div class="err" id="rcErr"></div>
+      <button class="btn sec" id="backNew">رجوع</button>`;
+    body.querySelector('#goCode').onclick=()=>{ tab('r'); const rn=body.querySelector('#rn'); if(rn) rn.value=d.name.trim(); };
+    body.querySelector('#backNew').onclick=()=>tab('n');
+    const rc=body.querySelector('#recheck');
+    if(rc) rc.onclick=async()=>{
+      rc.disabled=true;
+      let r; try{ r=await A.dupGate({name:d.name.trim(),grade:d.grade,phone:A.normPhoneEG(d.phone)}); }catch(e){ r={state:'unavailable'}; }
+      if(r.state==='unavailable'){ rc.disabled=false; const e=body.querySelector('#rcErr'); if(e) e.textContent='تعذّر التحقق دلوقتي، جرّب بعد شوية.'; return; }
+      await afterGate(d,r);   // approved ← تسجيل | rejected/pending ← تحديث الشاشة | free ← تسجيل عادي
     };
   }
   const lockFlow=()=>{ const t=root.querySelector('.tabs2'); if(t) t.style.display='none'; const g=root.querySelector('#gBack'); if(g) g.style.display='none'; }; // بعد إنشاء الحساب: لا رجوع/تبديل تبويب وسط الخطوات

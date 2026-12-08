@@ -55,9 +55,14 @@ export const logout=()=>ACC.clearActive(); // تبديل المخدوم: لا ي
 let remote=null; export const setRemoteRestore=(fn)=>{ remote=fn; };
 // (v9.498) sync.js بيربطها: async (profile)=>true|false|null. true = السيرفر ربط الجهاز بالحساب، false = رفض (كود اتغيّر/حساب محذوف/قفل مؤقت)، null = ما نعرفش (نت/خطأ/الحساب لسه ما اترفعش). حقن (hook) عشان ما نعملش import دائري.
 let claimHook=null; export const setClaimHook=(fn)=>{ claimHook=fn; };
-// (v9.524) فحص سيرفر: الرقم ده مسجّل بحساب موجود قبل كده؟ sync.js بيربطها: async (phone)=>true|false|null (null = تعذّر الفحص/أوفلاين، ما نمنعش التسجيل). تحذير بس وليس منعاً.
-let phoneCheckHook=null; export const setPhoneCheckHook=(fn)=>{ phoneCheckHook=fn; };
-export async function phoneTaken(phone){ if(!phoneCheckHook) return null; try{ return await phoneCheckHook(phone); }catch(e){ return null; } }
+// (v9.525) بوابة التسجيل المكرر (نفس الاسم + الصف): sync.js بيربطها {gate,consume}.
+// gate({name,grade,phone}) ← {state:'skip'|'free'|'pending'|'approved'|'rejected'|'unavailable'}. skip = مفيش سيرفر مضبوط (التطبيق محلي بالكامل) فنكمّل.
+// أي فشل/أوفلاين/استثناء = unavailable (التسجيل بيوقف، وبيظهر للمخدوم «كلّم الخادم»)؛ مفيش إعادة محاولة تلقائية: المخدوم بيضغط «تسجيل» تاني.
+let dupHook=null; export const setDupHook=(h)=>{ dupHook=h; };
+export async function dupGate(d){ if(!dupHook) return {state:'skip'}; try{ const r=await dupHook.gate(d); return r&&r.state?r:{state:'unavailable'}; }catch(e){ return {state:'unavailable'}; } }
+export async function dupConsume(id){ if(!dupHook||!id) return false; try{ return !!(await dupHook.consume(id)); }catch(e){ return false; } }
+// فحص محلي: في حساب على نفس الجهاز بنفس الاسم + نفس الصف؟ (بيرجّع الحساب أو null)
+export const localDup=(profiles,name,grade)=>{ const n=normName(name); return (profiles||[]).find(p=>p&&normName(p.name)===n&&p.grade===grade)||null; };
 export async function restore(name,code){
   const c=normCode(code), n=normName(name);
   for(const p of await ACC.allProfiles()){ // الحساب موجود على الجهاز أصلاً: نفتحه (الكود هو المفتاح الرئيسي)

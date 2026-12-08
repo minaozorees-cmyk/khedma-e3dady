@@ -7,5 +7,5 @@ export const FN = {
   'reset-password': 'reset-password',
   'staff-admin': 'staff-admin',
   'push-send': 'push-send',          // (v9.45) الإشعارات الفعلية
-  'phone-check': 'phone-check',      // (v9.524) تحذير التسجيل المكرر
+  'name-check': 'name-check',        // (v9.525) بوابة التسجيل المكرر (نفس الاسم+الصف) بموافقة المالك
 };

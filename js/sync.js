@@ -263,17 +263,27 @@ export async function remoteRestore(name,code){
   }catch(e){ return {error:'offline'}; }
 }
 
-// (v9.524) فحص تليفون قبل تسجيل جديد (تحذير بس، مش منع). يرجع true/false/null (null = تعذّر الفحص: أوفلاين/خطأ/الدالة لسه مش منشورة).
-export async function remotePhoneCheck(phone){
-  if(!enabled()) return null;
-  if(typeof navigator!=='undefined'&&navigator.onLine===false) return null;
+// (v9.525) بوابة التسجيل المكرر (Edge Function name-check): نفس الاسم + الصف موجودين على السيرفر؟
+// يرجع {state:'skip'|'free'|'pending'|'approved'|'rejected'|'unavailable'} (+ id / expired / hours). skip = مفيش سيرفر مضبوط. أي فشل = unavailable (التسجيل بيوقف).
+export async function dupGate({name,grade,phone}){
+  if(!enabled()) return {state:'skip'};
+  if(typeof navigator!=='undefined'&&navigator.onLine===false) return {state:'unavailable'};
   try{
-    const go=(a)=>fetch(BASE+'/functions/v1/'+FN['phone-check'],{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+a.access,'Content-Type':'application/json'},body:JSON.stringify({phone})});
+    const go=(a)=>fetch(BASE+'/functions/v1/'+FN['name-check'],{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+a.access,'Content-Type':'application/json'},body:JSON.stringify({action:'gate',name,grade,phone})});
     let r=await go(await token()); if(r.status===401) r=await go(await token(true));
     let j={}; try{ j=await r.json(); }catch(e){}
-    if(!r.ok||typeof j.exists!=='boolean') return null;
-    return j.exists;
-  }catch(e){ return null; }
+    if(!r.ok||!j||!['free','pending','approved','rejected'].includes(j.state)) return {state:'unavailable'};
+    return j;
+  }catch(e){ return {state:'unavailable'}; }
+}
+// بعد اكتمال التسجيل بموافقة المالك: تعليم الموافقة «مستهلكة» (best-effort؛ فشلها ما بيعطّلش المخدوم)
+export async function dupConsume(id){
+  if(!enabled()||!id||(typeof navigator!=='undefined'&&navigator.onLine===false)) return false;
+  try{
+    const go=(a)=>fetch(BASE+'/functions/v1/'+FN['name-check'],{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+a.access,'Content-Type':'application/json'},body:JSON.stringify({action:'consume',id})});
+    let r=await go(await token()); if(r.status===401) r=await go(await token(true));
+    return r.ok;
+  }catch(e){ return false; }
 }
 
 // ===== (v6) دخول الخادم/المالك =====
@@ -668,7 +678,7 @@ export async function claimForRestore(p){
   }catch(e){ return null; }
 }
 if(typeof A.setClaimHook==='function') A.setClaimHook(claimForRestore);
-if(typeof A.setPhoneCheckHook==='function') A.setPhoneCheckHook(remotePhoneCheck);
+if(typeof A.setDupHook==='function') A.setDupHook({gate:dupGate,consume:dupConsume});
 // عند فتح التطبيق (بيتنادى من init() تحت): نحيي مهام 42501 (لو مفيش «محتاج كود») والجولة اللي بعدها (فيها ensureClaim) بتشتغل لوحدها
 function bootRevive(){ try{ setTimeout(()=>{ reviveDeadTasks().catch(()=>{}); },3000); }catch(e){} }
 
