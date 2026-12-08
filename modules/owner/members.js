@@ -12,7 +12,7 @@ const GRADES=['الأول الإعدادي','الثاني الإعدادي','ا�
 const DAY=864e5, KEEP_DAYS=30, PAGE=20;
 const COLS='id,name,grade,gender,phone,guardian_name,guardian_phone,email,code,created_at,deleted_at,archived_at';   // (v9.482) code: المالك بس بيقراه (RLS profiles_owner_all)
 const FIELD_AR={name:'الاسم',grade:'الصف',gender:'الجنس',phone:'التليفون',guardian_name:'ولي الأمر',guardian_phone:'تليفون ولي الأمر',email:'الإيميل',deleted_at:'حالة الحذف',archived_at:'الأرشفة',auth_uid:'ربط الجهاز',code:'كود الاسترجاع'};
-const REQ_TYPE={password_reset:'استرجاع كلمة السر',new_account:'طلب حساب',other:'طلب آخر'}, REQ_ST={pending:'معلّق',approved:'تمت الموافقة',rejected:'مرفوض',done:'تم'};
+const REQ_TYPE={password_reset:'استرجاع كلمة السر',new_account:'طلب حساب',duplicate_registration:'تسجيل مكرر (نفس الاسم والصف)',other:'طلب آخر'}, REQ_ST={pending:'معلّق',approved:'تمت الموافقة',rejected:'مرفوض',done:'تم'};
 const PW_AL='ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
 function genPw(n=10){ const lim=256-(256%PW_AL.length); let o=''; while(o.length<n){ for(const x of crypto.getRandomValues(new Uint8Array(16))){ if(x<lim&&o.length<n) o+=PW_AL[x%PW_AL.length]; } } return o; }
 const ACT_AR={promote:'ترقية الصفوف',staff_create:'إنشاء حساب',staff_set_role:'تغيير دور',staff_disable:'إيقاف حساب',staff_enable:'تفعيل حساب',soft_delete:'حذف ناعم',restore:'استرجاع',update:'تعديل',hard_delete:'حذف نهائي',INSERT:'إضافة',UPDATE:'تعديل',DELETE:'حذف',
@@ -304,11 +304,11 @@ export async function mount(el,{role}={}){
     paintBody();
   }
   function reqCard(r){
-    const isPw=r.type==='password_reset', open=S.req.open===r.id;
+    const isPw=r.type==='password_reset', isDup=r.type==='duplicate_registration', open=S.req.open===r.id;
     const em=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.requester_contact||'')?r.requester_contact:'';
     return `<div class="row" style="display:block"><div class="row" style="border:0;padding:0"><b>${esc(r.requester_name||'—')}</b><small>${fmt(r.created_at)}</small></div>
       <div class="k">${esc(REQ_TYPE[r.type]||r.type)} · <span dir="ltr">${esc(r.requester_contact||'—')}</span></div>${r.message?`<div class="hint" style="margin:6px 0">${esc(r.message)}</div>`:''}
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${isPw?`<button class="btn" style="${SB}" data-a="rq-ok" data-id="${r.id}">موافقة</button>`:`<button class="btn" style="${SB}" data-a="rq-fin" data-id="${r.id}">تم</button>`}<button class="x" data-a="rq-no" data-id="${r.id}">رفض</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${isPw?`<button class="btn" style="${SB}" data-a="rq-ok" data-id="${r.id}">موافقة</button>`:isDup?`<button class="btn" style="${SB}" data-a="rq-appr" data-id="${r.id}">موافقة على حساب جديد</button>`:`<button class="btn" style="${SB}" data-a="rq-fin" data-id="${r.id}">تم</button>`}<button class="x" data-a="rq-no" data-id="${r.id}">رفض</button></div>
       ${open?`<div style="margin-top:10px">${S.staff.length?`<div class="fld"><label for="rq_sel">اختر حساب الخادم <small>(الأضمن من الكتابة)</small></label><select id="rq_sel"><option value="">— اختر —</option>${S.staff.map(u=>`<option value="${esc(u.email)}"${u.email.toLowerCase()===em.toLowerCase()?' selected':''}>${esc(u.email)} · ${esc(ROLE_AR[u.role]||'كاهن')}</option>`).join('')}</select></div>`:''}
         <div class="fld"><label for="rq_em">البريد الإلكتروني للحساب</label><input id="rq_em" dir="ltr" value="${esc(em)}"></div>
         <div class="fld"><label for="rq_pw">كلمة السر المؤقتة <small>(٨ أحرف على الأقل)</small></label><input id="rq_pw" dir="ltr" autocomplete="off"></div>
@@ -339,6 +339,7 @@ export async function mount(el,{role}={}){
       if(a==='rq-dismiss'){ R.done=null; paintBody(); return; }
       if(a==='rq-gen'){ $('#rq_pw').value=genPw(); return; }
       if(a==='rq-reload'){ await loadReq(); return; }
+      if(a==='rq-appr'){ if(!confirm('الموافقة على إنشاء حساب جديد بنفس الاسم والصف؟ (لو ده نفس المخدوم القديم، ارفض وخليه يسترجع بالكود)')) return; await setReq(id,'approved'); say('تمت الموافقة. المخدوم يقدر يكمّل التسجيل.'); R.open=null; await loadReq(); return; }
       if(a==='rq-no'){ if(!confirm('رفض الطلب؟')) return; await setReq(id,'rejected'); say('تم الرفض.'); R.open=null; await loadReq(); return; }
       if(a==='rq-fin'){ await setReq(id,'done'); say('تم.'); await loadReq(); return; }
       if(a==='rq-run'){
