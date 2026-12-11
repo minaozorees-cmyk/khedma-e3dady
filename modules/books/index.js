@@ -325,8 +325,11 @@ export async function mount(el,ctx){
   // (v9.516) النجوم بتقف في القراءة والتأمل والامتحان بس (body.calm + حدث lawha:calm بيسمعه js/ui.js stars)
   const CALM=['read','med','exam'];
   const calmSet=(v)=>{ try{ const b=document.body; if(!b||b.classList.contains('calm')===v) return; b.classList.toggle('calm',v); dispatchEvent(new Event('lawha:calm')); }catch(e){} };   // تجميلي: أي فشل ما يوقفش القراءة/الامتحان
+  // (v9.528) المخدوم: تفريغ المساحة. stu-fs = الشريط السفلي يختفي (خريطة/قراءة/تأمل/امتحان/نتيجة)، stu-map = الهيدر يطوي + آية اليوم تختفي (الخريطة بس). الباقي (كتب/آيات/مقفول/استكمال) زي ما هو.
+  const STU_FS=['chapters','read','med','exam','result'];
+  const stuSet=(s)=>{ try{ const b=document.body; if(!b) return; b.classList.toggle('stu-fs',!!(isStudent&&STU_FS.includes(s))); b.classList.toggle('stu-map',!!(isStudent&&s==='chapters')); }catch(e){} };   // تجميلي: أي فشل ما يوقفش القراءة/الامتحان
   const stale=()=>el.onclick!==onClick;   // الراوتر بيصفّر main.onclick لما يفتح صفحة تانية (والـel نفسه بيتعاد استخدامه) ← الـmount ده بقى قديم
-  let mo=null; const calmOff=()=>{ if(mo) mo.disconnect(); removeEventListener('hashchange',calmOff); calmSet(false); };
+  let mo=null; const calmOff=()=>{ if(mo) mo.disconnect(); removeEventListener('hashchange',calmOff); calmSet(false); stuSet(null); };
   try{ if(typeof MutationObserver==='function'){ mo=new MutationObserver(()=>{ if(stale()) calmOff(); }); mo.observe(el,{childList:true}); } }catch(e){}   // صفحة تانية استبدلت محتوى main (من غير hashchange: «دخول»، تغيير الدور)
   addEventListener('hashchange',calmOff);
   // (v9.516) سطر «جارٍ التحقق من الميعاد…» أثناء التحقق في ضغطة الإصحاح (بيظهر بعد ٢٥٠ms بس) + حارس الضغطتين
@@ -344,7 +347,7 @@ export async function mount(el,ctx){
     if(st.s==='resume'&&!sess) st={s:'chapters',bid:st.bid};
     if(pend&&FRESH_OK.includes(st.s)){ books=pend.books; problems=pend.problems; pend=null; cm=null;   // (v9.516) تحديث الأسفار اللي وصل وانت في القراءة/الامتحان: بيتطبّق أول ما ترجع لقايمة/خريطة
       if(['chapters','verses','locked'].includes(st.s)&&!book()) st={s:'books'}; else if(st.s==='locked'&&!chap()) st={s:'chapters',bid:st.bid}; }
-    if(!stale()) calmSet(CALM.includes(st.s));   // (v9.516)
+    if(!stale()){ calmSet(CALM.includes(st.s)); stuSet(st.s); }   // (v9.516) + (v9.528)
     let html=await views[st.s]();
     if(flash&&st.s!=='exam'){ html=`<div class="card2">ℹ️ ${esc(flash)}</div>`+html; flash=''; }
     if(['read','med','exam','verses','result'].includes(st.s)) html=`<div class="zm" style="--qz:${zoom/100}">${html}</div>`;   // (v9.39) نطاق التكبير
