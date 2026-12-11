@@ -15,6 +15,7 @@ import {showVotd} from './votd.js';
 import {maybeWelcome,resetWelcome} from './welcome.js';
 import * as RW from './req-watch.js';
 import * as IB from './inbox.js';
+import * as BB from './bottombar.js';   // (v9.527) الشريط السفلي للمخدوم
 const $=(s)=>document.querySelector(s);
 let mods=[], role='student', dismissed=new Set(), notified=false, pending=0, unread=0, curId='';
 const LAND={servant:'dashboard',priest:'dashboard',owner:'members'};   // الصفحة الأولى بعد الدخول (لو غير موجودة نرجع لأول تبويب متاح)
@@ -37,6 +38,7 @@ function land(){ const v=visible(), t=v.find(x=>x.id===LAND[role]); return (t||v
 function markActive(){   // v9.19: المؤشر المنزلق (glider) يتحرك حسب ترتيب التبويب النشط
   const as=[...document.querySelectorAll('nav a')], nav=$('nav'); as.forEach(a=>a.classList.toggle('active',a.dataset.id===curId));
   const i=as.findIndex(a=>a.dataset.id===curId); nav.style.setProperty('--n',as.length||1); nav.style.setProperty('--i',Math.max(i,0)); nav.classList.toggle('noact',i<0);
+  BB.paint(role,visible().map(m=>m.id),curId,unread);
 }
 
 function buildNav(){

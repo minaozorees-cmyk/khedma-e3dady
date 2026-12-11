@@ -17,4 +17,5 @@
 // v9.523: «حسابي» للمخدوم — 🏆 الثلاثة الأوائل (كل الصفوف) في السفر الجاري + 📊 تقدمي بكروت الإصحاحات؛ من غير وقت الحل (js/top3-logic.js + modules/me/top3.js + sync.js top3Fetch + SQL top3_for_books خارج الزيب)
 // v9.524: إصلاح الدخول المتكرر (الحساب النشط من sessionStorage لـlocalStorage، js/accounts.js) + منع/تحذير التسجيل المكرر (فحص محلي بالاسم/التليفون على نفس الجهاز في js/register.js + تحذير سيرفر اختياري عبر Edge Function جديدة "phone-check" + RPC phone_exists_svc، خارج الزيب)
 // v9.526: تسجيل مكرر (نفس الاسم+الصف) بموافقة المالك: فحص محلي ← «عندك حساب على الجهاز»، وفحص سيرفر (Edge Function name-check) ← طلب للمالك (requests: duplicate_registration) + Push، انتظار ٢٤ ساعة، ولو السيرفر مش متاح التسجيل بيوقف مع رقم الخادم (js/register.js + js/auth.js + js/sync.js + modules/owner/members.js + js/consts.js). بديل تحذير الرقم المكرر (phone-check اتشالت). SQL + دالة خارج الزيب
-export const APP_VERSION='v9.526';
+// v9.527: شريط سفلي ثابت للمخدوم فقط (إقرأ · الأجبية · المسابقة في النص · الرسائل · حسابي) — js/bottombar.js + js/router.js + index.html + css/app.css
+export const APP_VERSION='v9.527';
