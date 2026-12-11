@@ -901,3 +901,14 @@ body.has-rail.is-student #bbar{display:flex}
 body.has-rail.is-student .pg-toast,body.has-rail.is-student .chk[role="status"]{bottom:calc(84px + env(safe-area-inset-bottom))}
 /* الشاشات العريضة: الشريط يفضل بس مضغوط في النص */
 @media (min-width:900px){ #bbar{padding-left:max(6px,calc(50% - 260px));padding-right:max(6px,calc(50% - 260px))} }
+
+/* v9.528 — المخدوم: تفريغ المساحة (الكلاسات بيحطها modules/books/index.js وبيشيلها عند الخروج).
+   stu-fs: الشريط السفلي مخفي. stu-map (خريطة الإصحاحات بس): الهيدر + الشريط العلوي يطوّوا بنفس انتقال hdr-hide (موبايل)، وآية اليوم مخفية، والخريطة تتمدد. */
+body.has-rail.is-student.stu-fs #bbar{display:none}   /* نفس خصوصية قاعدة الإظهار (body.has-rail.is-student #bbar) + stu-fs فتكسب */
+body.has-rail.is-student.stu-fs .pg-toast,body.has-rail.is-student.stu-fs .chk[role="status"]{bottom:calc(22px + env(safe-area-inset-bottom))}
+body.stu-map #votd{display:none}
+@media(max-width:900px){
+  body.stu-map header,body.stu-map .topbar{max-height:0;padding-top:0;padding-bottom:0;opacity:0;border-width:0;box-shadow:none;pointer-events:none}
+}
+body.stu-map .cm{min-height:0;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+body.stu-map .cm .cm-map-card{min-height:0}
