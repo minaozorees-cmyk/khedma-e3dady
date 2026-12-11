@@ -881,3 +881,23 @@ font-family:'Cairo','Tajawal',system-ui,sans-serif;color:var(--ink,#EDF1F7)}
 .t3-t span{display:block;font-size:.9rem}
 .t3-ok{background:color-mix(in srgb,var(--teal) 12%,transparent);border-color:var(--teal);color:var(--teal)}
 [data-theme=light] .t3-r3{--c:#A5560F}
+
+/* (v9.527) الشريط السفلي الثابت للمخدوم فقط (js/bottombar.js) — المسابقة في النص بزر ذهبي بارز */
+#bbar{display:none;flex:none;position:relative;z-index:50;align-items:stretch;justify-content:space-around;gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg-2) 94%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line-2);box-shadow:0 -6px 20px rgba(0,0,0,.28)}
+body.has-rail.is-student #bbar{display:flex}
+#bbar a{position:relative;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 2px;border-radius:12px;text-decoration:none;color:var(--ink-2);font-family:'Cairo',sans-serif;font-size:.7rem;font-weight:700;-webkit-tap-highlight-color:transparent;transition:color .2s,background .2s}
+#bbar a .bb-i{font-size:1.3rem;line-height:1}
+#bbar a .bb-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#bbar a.on{color:var(--gold-2);background:rgba(232,196,104,.12)}
+[data-theme=light] #bbar a.on{color:var(--gold-dim)}
+#bbar a.bb-main{flex:1.15 1 0;margin-top:-18px;color:var(--on-gold,#1a1405)}
+#bbar a.bb-main .bb-i{display:flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:50%;font-size:1.55rem;background:linear-gradient(145deg,var(--gold-2),var(--gold));border:3px solid var(--bg);box-shadow:0 6px 16px rgba(0,0,0,.4),0 0 14px rgba(232,196,104,.35)}
+#bbar a.bb-main .bb-t{color:var(--gold-2)}
+[data-theme=light] #bbar a.bb-main .bb-t{color:var(--gold-dim)}
+#bbar a.bb-main.on{background:none}
+#bbar a.bb-main.on .bb-i{box-shadow:0 6px 16px rgba(0,0,0,.4),0 0 0 3px rgba(232,196,104,.45),0 0 18px rgba(232,196,104,.5)}
+#bbar .bb-nb{position:absolute;top:2px;right:calc(50% - 22px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--rust,#d9534f);color:#fff;font-size:.65rem;line-height:17px;text-align:center}
+/* العناصر العايمة تطلع فوق الشريط */
+body.has-rail.is-student .pg-toast,body.has-rail.is-student .chk[role="status"]{bottom:calc(84px + env(safe-area-inset-bottom))}
+/* الشاشات العريضة: الشريط يفضل بس مضغوط في النص */
+@media (min-width:900px){ #bbar{padding-left:max(6px,calc(50% - 260px));padding-right:max(6px,calc(50% - 260px))} }
