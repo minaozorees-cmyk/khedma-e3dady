@@ -11,7 +11,7 @@ import * as T from '../../js/top3-logic.js';
 const KEY='top3';
 const readCache=async()=>{ try{ const c=await db.get(KEY); return c&&typeof c==='object'&&c.rows&&typeof c.rows==='object'?c:{at:0,rows:{}}; }catch(e){ return {at:0,rows:{}}; } };
 
-export async function mountTop3(box,{profile,books,attempts}){
+export async function mountTop3(box,{profile,books,attempts,pbox}){
   if(!box||!profile) return;
   const hide=()=>{ box.innerHTML=''; box.style.display='none'; };
   try{
@@ -21,6 +21,7 @@ export async function mountTop3(box,{profile,books,attempts}){
     const meKey=T.keyOf(profile.name,profile.grade);
     let sel=0, cache=await readCache(), live=null;   // live = آخر رد من السيرفر في الجلسة دي (null = لسه/تعذّر)
     const rowsFor=(b)=>live&&Array.isArray(live[b.id])?live[b.id]:(Array.isArray(cache.rows[b.id])?cache.rows[b.id]:null);
+    let open=false;
     const paint=()=>{
       const b=cur[sel]||cur[0], rows=rowsFor(b);
       const items={};   // أول محاولة لكل إصحاح من نتايج الجهاز (نفس مصدر «تقدم الامتحانات»)
@@ -33,9 +34,17 @@ export async function mountTop3(box,{profile,books,attempts}){
       box.style.display='';
       box.innerHTML=T.chipsHtml(cur,sel,esc)+
         (pod?'<div class="t3-sec">🏆 الثلاثة الأوائل — '+esc(b.title)+'</div>'+pod:'')+
-        '<div class="t3-sec">📊 تقدمي — '+esc(b.title)+'</div><div class="t3-prog">'+T.progressHtml({name:profile.name,title:b.title,n:b.n,items,rank:rows?T.myRank(rows,meKey):-1,esc})+'</div>';
+        (pbox?'':'<div class="t3-sec">📊 تقدمي — '+esc(b.title)+'</div><div class="t3-prog">'+T.progressHtml({name:profile.name,title:b.title,n:b.n,items,rank:rows?T.myRank(rows,meKey):-1,esc})+'</div>');
+      if(pbox){   // (v9.532) دائرة السفر الجاري + شبكة الإصحاحات المطوية
+        const n=b.n, done=Object.keys(items).filter((k)=>k>=1&&k<=n).length, pc=n?Math.min(100,Math.round(done*100/n)):0;
+        pbox.classList.toggle('open',open);
+        pbox.innerHTML='<h3>📊 تقدمي في الأسفار</h3><div class="me-pr"><div class="me-circ" style="--p:'+pc+'"><b>'+pc+'%</b></div><span>في<br>'+esc(b.title)+'</span></div>'+
+          '<button type="button" class="me-pill" data-t3tg aria-expanded="'+open+'">'+(open?'إخفاء التفاصيل ▴':'تفاصيل التقدم ▾')+'</button>'+
+          (open?'<div class="t3-prog">'+T.progressHtml({name:profile.name,title:b.title,n,items,rank:-1,esc})+'</div>':'');
+      }
     };
     box.onclick=(e)=>{ const c=e.target.closest&&e.target.closest('[data-t3b]'); if(!c) return; const i=Number(c.dataset.t3b); if(Number.isInteger(i)&&i>=0&&i<cur.length&&i!==sel){ sel=i; paint(); } };
+    if(pbox) pbox.onclick=(e)=>{ if(e.target.closest('[data-t3tg]')){ e.stopPropagation(); open=!open; paint(); } };
     paint();
     // تحديث من السيرفر في الخلفية (مرة واحدة لكل فتح للصفحة). الفشل بيسيب الكاش زي ما هو.
     if(typeof SY.top3Fetch==='function'){

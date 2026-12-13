@@ -4,6 +4,7 @@ import * as db from '../../js/db.js';
 import * as ACC from '../../js/accounts.js';
 import * as SY from '../../js/sync.js';
 import * as D from '../../js/dates.js';
+import * as IB from '../../js/inbox.js';
 import * as LIB from '../../js/library.js';
 import * as R from '../../js/results.js';
 import * as EX from '../../js/exam-session.js';
@@ -46,9 +47,7 @@ export async function mount(el){
   let ach=null; try{ await AC.load(); ach=computeBadges({attempts,schedule:AC.schedule(),books,now:Date.now()}); }catch(e){ ach=null; }
   const sndLabel=()=>CE.soundOn()?'🔊 صوت الاحتفال: شغّال':'🔇 صوت الاحتفال: مقفول';
   const completed=new Set(attempts.map(a=>a.bookId+'|'+a.chapterNum));
-  const allChapters=books.reduce((n,b)=>n+(b.chapters||[]).length,0);
   const doneCount=completed.size;
-  const pct=allChapters?Math.min(100,Math.round(doneCount*100/allChapters)):0;
   const litEntries=lit&&lit.entries||{};
   const litCount=Object.keys(litEntries).length;
   const activeSession=!!session;
@@ -59,17 +58,16 @@ export async function mount(el){
   const isOpen=(k,def)=>OPEN[k]===undefined?def:OPEN[k];
   const grp=(k,def,title,sum,body)=>`<details class="me-grp g-${k}" id="g-${k}" data-g="${k}"${isOpen(k,def)?' open':''}><summary><span class="t">${title}</span>${sum||''}</summary><div class="bd">${body}</div></details>`;
   const initial=Array.from(String(p.name||'').trim())[0]||'👤';
-  const CIRC=2*Math.PI*34, dash=(pct/100*CIRC).toFixed(1);
   const lastLine=lb?'آخر نسخة: '+D.fmt(D.key(new Date(lb)),{day:'numeric',month:'long',year:'numeric'}):'لم تحفظ نسخة بعد';
-  const contHtml=activeSession?`<p>${esc(examName)}</p><button class="btn" data-go="books">استكمال الامتحان المفتوح</button>`:
-    lastBook?`<p>${esc(lastBook.title)} — إصحاح ${ar(last.n)}</p><button class="btn" data-go="library">كمّل القراءة</button>`:
-    '<p>لسه مفيش قراءة محفوظة. اختار سفر وابدأ رحلتك.</p><button class="btn" data-go="library">افتح المكتبة</button>';
+  const goSub=activeSession?'اضغط لاستكمال الامتحان — '+esc(examName):lastBook?'كمّل القراءة — '+esc(lastBook.title)+' إصحاح '+ar(last.n):'افتح المكتبة';
+  const unread=IB.countUnread(await IB.cached().catch(()=>({list:[]})));   // (v9.532) قراءة فقط
   const achBody=ach?`<div class="stats ach-st"><div class="st"><b>${ar(ach.stats.solved)}</b><small>إصحاح محلول</small></div><div class="st"><b>${ar(ach.stats.weekStreak)}</b><small>سلسلة الأسابيع</small></div></div>
       <div class="g-ab">${ach.badges.map((x,i)=>`<div class="bdg${x.unlocked?' on':''}">${ic(['trophy','star','book-journey'][i],x.icon,'ic')}<div class="tx"><b>${esc(x.name)}</b><small>${esc(x.desc)}</small></div><small>${x.unlocked?'✅':ar(x.progress)+'/'+ar(x.goal)}</small></div>`).join('')}</div>
       <button class="btn sec" id="snd" type="button">${sndLabel()}</button>
       <div class="hint">الصوت مقفول لحد ما تفتحه. لو موبايلك على الصامت ممكن ما تسمعش النغمة.</div>`:'';
   const avatar=p.gender==='بنت'?'avatar-girl':p.gender==='ولد'?'avatar-boy':'avatar-neutral';
-  const bdg=late?'<i class="me-bdg" aria-hidden="true">'+ar(1)+'</i>':'';
+  const bell=(n)=>n+(late?1:0);
+  const bdg=`<i class="me-bdg"${bell(unread)?'':' hidden'}>${ar(bell(unread))}</i>`;
   el.innerHTML=`<div class="gate me${useImg?'':' me-noimg'}">
     <div class="me-top"><svg class="me-sky" viewBox="0 0 360 190" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><radialGradient id="mg" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFE9A8" stop-opacity=".95"/><stop offset=".45" stop-color="#F2B563" stop-opacity=".35"/><stop offset="1" stop-color="#F2B563" stop-opacity="0"/></radialGradient></defs><g transform="translate(0,40)"><circle cx="262" cy="104" r="78" fill="url(#mg)"/><ellipse cx="70" cy="58" rx="44" ry="9" fill="#fff" opacity=".16"/><ellipse cx="96" cy="50" rx="30" ry="8" fill="#fff" opacity=".12"/><ellipse cx="300" cy="46" rx="38" ry="8" fill="#fff" opacity=".12"/></g><g fill="#FFE9A8" opacity=".8"><circle cx="40" cy="24" r="1.4"/><circle cx="118" cy="16" r="1.2"/><circle cx="196" cy="30" r="1.3"/><circle cx="330" cy="20" r="1.4"/></g><g transform="translate(0,40)"><path d="M0 128 Q60 108 120 122 T240 118 T360 124 V150 H0Z" fill="#12306b" opacity=".75"/><g fill="#0A1B42"><rect x="236" y="96" width="52" height="42"/><path d="M240 96 Q262 62 284 96Z"/><rect x="260.2" y="44" width="3.6" height="22"/><rect x="254" y="51" width="16" height="3.6"/><rect x="222" y="108" width="16" height="30"/><path d="M222 108 Q230 92 238 108Z"/><rect x="288" y="110" width="16" height="28"/><path d="M288 110 Q296 94 304 110Z"/><path d="M0 138 Q70 116 150 132 T360 134 V150 H0Z"/><path d="M34 138 L48 102 L62 138Z"/><path d="M52 138 L68 92 L84 138Z"/><path d="M314 138 L326 108 L338 138Z"/></g><path d="M256 138 V124 Q262 114 268 124 V138Z" fill="#F2D98C" opacity=".85"/></g></svg>
       ${useImg?`<img class="me-scene" src="${IMG}scene-header.webp" alt="" draggable="false" decoding="async">`:''}<i class="me-shade" aria-hidden="true"></i>
@@ -77,41 +75,35 @@ export async function mount(el){
       <button type="button" class="me-hb hb-gear" data-open="backup" aria-label="النسخة الاحتياطية">${ic('gear','⚙️')}</button>
       <button type="button" class="me-hb hb-ppl" data-open="data" aria-label="بياناتي وحساباتي">${ic('people','👥')}</button>
       <div class="me-tt"><h1>حسابي</h1><p>أهلًا بيك في خدمة إعدادي</p></div></div>
-    <div class="me-hero">
-      <div class="me-id"><div class="me-av-w">${useImg?`<img class="lr" src="${IMG}laurel.png" alt="" draggable="false">`:''}<div class="me-av" aria-hidden="true">${ic(avatar,esc(initial))}</div></div><div class="me-nm"><h2>${esc(p.name)} ${ic('crown','👑','cr')}</h2><div class="hint">${esc(p.grade)} · رحلتك التعليمية والروحية في مكان واحد</div></div></div>
-      <div class="stats">
-        <div class="st">${ic('open-book','📖','si')}<b>${ar(doneCount)}</b><small>إصحاح له نتيجة امتحان على الجهاز</small></div>
-        <div class="st">${ic('agpeya','🙏','si')}<b>${ar(stats.streak)}</b><small>سلسلة الأجبية (أيام)</small></div>
-        <div class="st">${ic('church','⛪','si')}<b>${ar(litCount)}</b><small>قداس مسجّل على جهازك</small></div>
-      </div>
+    <div class="me-hero me-card2">
+      <div class="me-av-w">${useImg?`<img class="lr" src="${IMG}laurel.png" alt="" draggable="false">`:''}<div class="me-av" aria-hidden="true">${ic(avatar,esc(initial))}</div></div>
+      <div class="me-nm"><h2>${ic('crown','👑','cr')} ${esc(p.name)}</h2><div class="hint">الصف: <b>${esc(p.grade)}</b></div></div>
+      <div class="me-cnt">${ic('open-book','📖','si')}<b>${ar(doneCount)}</b><small>إصحاح</small></div>
+      <button type="button" class="me-go" data-go="${activeSession?'books':'library'}"><b>✝ لنصلي في رحلة معرفة كلمة الله</b><small>${goSub}</small></button>
     </div>
-    <div class="me-cont"><b>▶️ كمّل من حيث وقفت</b>${contHtml}</div>
     ${late?`<div class="me-alert" role="alert"><span>⚠️ ${lb?'مضى أكثر من ١٤ يوماً على آخر نسخة احتياطية.':'لم تحفظ نسخة احتياطية بعد.'}</span><button type="button" data-open="backup">احفظ نسخة</button></div>`:''}
     <details class="me-grp g-journey" id="g-journey" data-g="journey"${isOpen('journey',true)?' open':''}><summary>🧭 رحلتي</summary><div class="bd">
-      <div class="me-card"><div class="me-ring"><svg viewBox="0 0 84 84" aria-hidden="true"><circle class="tr" cx="42" cy="42" r="34"/><circle class="pv" cx="42" cy="42" r="34" stroke-dasharray="${dash} ${CIRC.toFixed(1)}"/></svg>
-        <div class="pt"><b>${ic('chart','📚','ti')} تقدم الامتحانات</b><div class="pn">${allChapters?ar(pct)+'٪':'—'}</div>
-        <div class="hint">${allChapters?'تم تسجيل نتيجة امتحان على الجهاز لـ '+ar(doneCount)+' من '+ar(allChapters)+' إصحاح متاح في ملفات الامتحانات. النسبة تقيس وجود نتيجة، لا إتقان السفر.':'تعذر حساب تقدم الامتحانات من ملفات الامتحان المتاحة.'}</div></div></div>
-        <div class="prog"><i style="width:${pct}%"></i></div>
-        <button class="btn" data-go="books">📖 افتح المسابقة</button></div>
       <div class="me-card me-tre">${ic('chest','🎁','chest')}
         <div class="tx"><b>${ic('target','🗝️','ti')} رحلة الكنوز — قريباً</b><p>اكتشف المكافآت والمفاجآت في المرحلة الجاية.</p><div id="treasure"></div></div></div>
       <div id="t3box" class="t3" style="display:none"></div>
     </div></details>
-    <div class="me-sec">${ic('church-green','🙏','ti')} أقسام الخدمة</div>
-    <div class="me-svc">
-      <button type="button" class="svc s-ag wide" data-go="agpeya">${ic('agpeya','🙏','ic')}<b>الأجبية</b><div class="mini"><div><b>${ar(stats.today)} / 7</b><small>صلوات مسجلة اليوم</small></div><div><b>${ar(stats.week)}</b><small>صلوات آخر ٧ أيام</small></div></div></button>
-      <button type="button" class="svc s-li" data-go="liturgy">${ic('church','⛪','ic')}<b>القداسات</b><small>عندك ${ar(litCount)} سجل قداس محفوظ على هذا الجهاز.</small></button>
-      <button type="button" class="svc s-bk" data-go="library">${ic('library','📜','ic')}<b>قراءة الأسفار</b><small>المكتبة وكل الأسفار</small></button>
-      <button type="button" class="svc s-cf" data-go="confession"><span class="ic">📅</span><b>الاعتراف</b><small>موعدك الجاي وسجلّك</small></button>
+    <div class="me-duo">
+      <section class="me-box me-svcbox"><h3>${ic('church-green','⛪','ti')} أقسام الخدمة</h3><div class="me-svc">
+        <button type="button" class="svc s-ag" data-go="agpeya">${ic('agpeya','🙏','ic')}<b>الأجبية</b><small>🔥 ${ar(stats.streak)} يوم</small><small>اليوم ${ar(stats.today)}/٧</small></button>
+        <button type="button" class="svc s-li" data-go="liturgy">${ic('church','⛪','ic')}<b>القداسات</b><small>${ar(litCount)} سجل</small></button>
+        <button type="button" class="svc s-cf" data-go="confession"><span class="ic">📅</span><b>الاعتراف</b><small>موعدك وسجلّك</small></button>
+      </div></section>
+      <section class="me-box" id="t3pg"><h3>${ic('chart','📊','ti')} تقدمي في الأسفار</h3><p class="hint">مفيش سفر جاري دلوقتي.</p><button type="button" class="me-pill" data-go="books">افتح المسابقة</button></section>
     </div>
-    <div class="me-sec">⚡ خدمات سريعة</div>
+    <div class="me-sec">خدماتي السريعة</div>
     <div class="me-qk">
-      <div class="qk q-gf" aria-disabled="true">${ic('gift','🎁','ic')}<b>مكافآت وهدايا</b><small>قريباً</small></div>
-      <button type="button" class="qk q-bl" data-open="remind">${ic('bell-green','🔔','ic')}<b>التنبيهات والإشعارات</b></button>
-      <button type="button" class="qk q-us" data-open="data">${ic('user','👤','ic')}<b>تغيير الحساب أو إزالته</b></button>
       <button type="button" class="qk q-in" data-open="data">${ic('info','ℹ️','ic')}<b>معلوماتي الشخصية</b></button>
+      <button type="button" class="qk q-us" data-open="data">${ic('user','👤','ic')}<b>تغيير الحساب أو إزالته</b></button>
+      <button type="button" class="qk q-bl" data-open="remind">${ic('bell-green','🔔','ic')}<b>التنبيهات والإشعارات</b></button>
+      <div class="qk q-gf" aria-disabled="true">${ic('gift','🎁','ic')}<b>مكافآت وهدايا</b><small>قريباً</small></div>
     </div>
-    ${ach?grp('ach',true,ic('trophy','🏆','ti')+' إنجازاتي','',achBody):''}
+    ${ach?`<div class="me-sec">إنجازاتي</div><div class="me-ach">${['organized','steady'].map(id=>ach.badges.find(x=>x.id===id)).filter(Boolean).map(x=>`<div class="ab ab-${x.id}${x.unlocked?' on':''}">${ic(x.id==='organized'?'star':'book-journey',x.icon,'ic')}<b>${esc(x.name)}</b><small>${x.unlocked?'✅ اتحقق':ar(x.progress)+'/'+ar(x.goal)}</small></div>`).join('')}<button type="button" class="ab ab-all" data-open="ach">${ic('trophy','🏆','ic')}<b>عرض جميع الإنجازات</b></button></div>`:''}
+    ${ach?grp('ach',false,ic('trophy','🏆','ti')+' كل الإنجازات','',achBody):''}
     ${grp('data',false,'👤 بياناتي وحساباتي','',`<div class="k">الاسم</div><div>${esc(p.name)}</div>
       <div class="k">الصف</div><div>${esc(p.grade)}</div><div class="k">كود الاسترجاع</div><div class="code" style="font-size:1.6rem">${esc(p.code)}</div>
       <div class="k" style="margin-top:14px">👥 الحسابات على هذا الجهاز</div>
@@ -143,7 +135,10 @@ export async function mount(el){
     if(v===false) x.className='warn'; }).catch(()=>{});
   { const sb=el.querySelector('#snd'); if(sb) sb.onclick=()=>{ CE.setSound(!CE.soundOn()); sb.textContent=sndLabel(); if(CE.soundOn()) CE.tone(); }; }
   const $=(s)=>el.querySelector(s), msg=(t)=>{ const m=$('#bm'); if(m) m.textContent=t; };
-  mountTop3($('#t3box'),{profile:p,books,attempts}).catch(()=>{});   // (v9.523) في الخلفية؛ أي فشل يخفي الكروت بس
+  if(el._meUn) removeEventListener('lawha:unread',el._meUn);
+  el._meUn=(e)=>{ const b=el.querySelector('.me-bdg'); if(!b) return; const n=bell(Number(e.detail)||0); b.textContent=ar(n); b.hidden=!n; };
+  addEventListener('lawha:unread',el._meUn);
+  mountTop3($('#t3box'),{profile:p,books,attempts,pbox:$('#t3pg')}).catch(()=>{});   // (v9.523) في الخلفية؛ أي فشل يخفي الكروت بس
   el.onclick=(e)=>{ const o=e.target.closest('[data-open]'); if(o){ const g=$('#g-'+o.dataset.open); if(g){ g.open=true; OPEN[o.dataset.open]=true; g.scrollIntoView({behavior:'smooth',block:'start'}); } return; } const t=e.target.closest('[data-go]'); if(t) location.hash='#/'+t.dataset.go; };   // (v9.529) data-open يفتح مجموعة بدون تغيير الـhash
   const doExport=(share)=>async()=>{ try{ await B.exportFile(share); msg('تم حفظ النسخة ✅'); }catch(e){ if(e&&e.name!=='AbortError') msg('تعذّر حفظ الملف'); } };
   $('#bx').onclick=doExport(false); const bs=$('#bs'); if(bs) bs.onclick=doExport(true);
