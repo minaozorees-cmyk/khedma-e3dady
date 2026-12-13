@@ -1,11 +1,13 @@
 // غيّر VERSION مع كل تحديث ليصل للأجهزة
-const VERSION='v9.529', CACHE='lawha-'+VERSION;
+const VERSION='v9.531', CACHE='lawha-'+VERSION;
 // (v9.26) كاش مستقل لنصوص المكتبة (bible/*.json): بيفضل زي ما هو عند تحديث النسخة، فمايتنزّلش الأسفار تاني من الأول
 const BIBLE='lawha-bible-v1';
 const SHELL=['./','index.html','manifest.json','css/app.css','css/fonts.css','css/me.css',
  'js/db.js','js/auth.js','js/router.js','js/register.js','js/accounts.js','js/picker.js','js/consts.js','js/dates.js','js/store.js','js/reminders.js','js/push.js','js/chapter-alerts.js','js/backup.js','js/books.js','js/book-schema.js','js/exam-engine.js','js/results.js','js/sync.js','js/config.js','js/exam-session.js','js/solve-timer.js','js/version.js','js/top3-logic.js','js/progress.js','js/badges.js','js/celebrate.js','js/persist.js','js/dupes.js','js/read-session.js','js/coupons.js','js/xlsx-lite.js','js/login.js','js/entry.js','js/bottombar.js','js/errlog.js','js/functions.js','js/sapi.js','js/inbox.js','js/update.js','js/req-watch.js','js/ui.js','js/votd.js','js/welcome.js','js/votd-data.js','js/access.js','js/library.js','js/tts.js','modules/me/index.js','modules/me/top3.js','modules/dashboard/index.js','modules/contest/index.js','modules/profile/index.js','modules/owner/assign.js','modules/owner/index.js','modules/owner/members.js','modules/account/index.js','modules/messages/index.js','modules/messages/staff.js','modules/followup/index.js','modules/attendance/index.js','modules/owner/staff.js','modules/owner/tools.js','modules/owner/access.js','modules/owner/coupons.js','modules/owner/dupes.js','modules/books/codes.js','modules/books/chmap.js','js/chmap-logic.js','js/live-roster.js','js/live-matrix.js','modules/registry.json',
  'modules/books/index.js','modules/library/index.js','modules/agpeya/index.js','modules/agpeya-read/index.js','modules/liturgy/index.js','modules/confession/index.js',
  'books/index.json','pages/servant.html','pages/generator.html',
+ // (v9.531) أيقونات «حسابي» المجسّمة (اختيارية: أي ملف ناقص ما يفشّلش التثبيت — Promise.allSettled)
+ 'img/me/agpeya.png','img/me/avatar-boy.png','img/me/avatar-girl.png','img/me/avatar-neutral.png','img/me/bell.png','img/me/bell-green.png','img/me/book-journey.png','img/me/chart.png','img/me/chest.png','img/me/church.png','img/me/church-green.png','img/me/crown.png','img/me/gear.png','img/me/gift.png','img/me/info.png','img/me/laurel.png','img/me/library.png','img/me/open-book.png','img/me/people.png','img/me/star.png','img/me/target.png','img/me/trophy.png','img/me/user.png','img/me/scene-header.webp',
  'icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png',
  // اختيارية: لو الملف غير موجود لا يفشل التثبيت
  'fonts/Cairo-Variable.woff2','fonts/Tajawal-Regular.woff2','fonts/Tajawal-Bold.woff2','fonts/Amiri-Regular.woff2','fonts/Amiri-Bold.woff2',
