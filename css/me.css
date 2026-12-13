@@ -121,3 +121,65 @@
 @media (max-width:340px){.me-svc{grid-template-columns:1fr 1fr}.me-hero .st small{font-size:.6rem}.me-ring svg{width:70px;height:70px}.me-tre .chest{width:80px}}
 @media (prefers-reduced-motion:reduce){.me *{transition:none!important}}
 [data-theme=light] .me .t3-circ small,[data-theme=light] .me .t3-sc{color:#6B4A06}
+
+/* ===== (v9.531) أيقونات مجسّمة (img/me/*.png) — كل صورة لها إيموجي بديل (.em) لو فشل التحميل أو أُوقف «عرض الأيقونات المجسّمة» ===== */
+.mi{display:inline-flex;align-items:center;justify-content:center;line-height:1;vertical-align:middle;flex:none}
+.mi img{display:block;width:1.3em;height:1.3em;object-fit:contain;pointer-events:none;-webkit-user-drag:none;user-select:none}
+.mi .em{display:none;font-style:normal}
+.mi.x img,.me-noimg .mi img{display:none}
+.mi.x .em,.me-noimg .mi .em{display:inline}
+.me .ti{margin-inline-end:4px}.me .ti img{width:1.45em;height:1.45em}
+/* الهيدر: مشهد الكنيسة + أزرار */
+.me-top .me-scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 72%}
+.me-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,16,46,.6) 0%,rgba(6,16,46,.15) 55%,rgba(6,16,46,0) 100%);pointer-events:none}
+.me-tt{padding-inline:92px;pointer-events:none}
+.me-tt p{font-size:.78rem}
+.me-hb{position:absolute;top:12px;width:46px;height:46px;padding:0;border-radius:50%;border:1px solid rgba(232,196,104,.65);background:rgba(10,24,64,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;font-size:1.4rem;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.me-hb:active{transform:scale(.94)}
+.me-hb .mi img{width:30px;height:30px}
+.hb-bell{left:12px}.hb-gear{left:64px}.hb-ppl{right:12px}
+.me-bdg{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#E5484D;color:#fff;font:700 .68rem/18px 'Cairo',sans-serif;text-align:center;font-style:normal;border:1px solid #fff}
+/* الهوية: إكليل غار حول الصورة + تاج بجوار الاسم */
+.me-av-w{position:relative;width:88px;height:88px;padding:0;border-radius:0;background:none;box-shadow:none;display:grid;place-items:center}
+.me-av-w .lr{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.me-av{position:relative;width:58px;height:58px;overflow:hidden;box-shadow:0 0 14px rgba(232,196,104,.5)}
+.me-av .mi{width:100%;height:100%;font-size:1.7rem}
+.me-av .mi img{width:100%;height:100%;object-fit:cover}
+.me-noimg .me-av-w{width:auto;height:auto;padding:4px;border-radius:50%;background:conic-gradient(from 200deg,#F2D98C,#B8863B,#F2D98C,#B8863B,#F2D98C);box-shadow:0 0 18px rgba(232,196,104,.55)}
+.me-nm h2 .cr img{width:1.15em;height:1.15em}
+.me-hero .st .si{display:flex;margin:0 auto 2px;font-size:1.3rem}
+.me-hero .st .si img{width:30px;height:30px}
+/* رحلتي */
+.me-tre .chest{width:104px;height:84px}
+.me-tre .chest img{width:100%;height:100%;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))}
+.me-tre .chest .em{font-size:3rem}
+.me-ring .pt b .ti img{width:1.3em;height:1.3em}
+/* بطاقات الخدمة والإنجازات */
+.me-svc .svc .mi.ic{font-size:1.7rem}
+.me-svc .svc .mi.ic img{width:42px;height:42px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
+.me-svc .svc.wide .mi.ic img{width:46px;height:46px}
+.me-grp .bdg .mi.ic{font-size:1.6rem}
+.me-grp .bdg .mi.ic img{width:38px;height:38px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
+.me-grp>summary .ti img{width:1.5em;height:1.5em}
+/* خدمات سريعة */
+.me-qk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.qk{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;min-height:104px;padding:10px 4px;border-radius:18px;border:1px solid rgba(255,255,255,.3);color:#fff;font-family:inherit;text-align:center;cursor:pointer;box-shadow:0 8px 18px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.25)}
+.qk:active{transform:scale(.97)}
+.qk .mi.ic{font-size:1.7rem}.qk .mi.ic img{width:42px;height:42px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
+.qk b{font-family:'Cairo',sans-serif;font-size:.7rem;line-height:1.4;color:#fff}
+.qk small{font-size:.62rem;color:rgba(255,255,255,.85)}
+.q-gf{background:linear-gradient(160deg,#7A4FD8,#3F2A91)}.q-bl{background:linear-gradient(160deg,#1F9C6B,#0E5E43)}.q-us{background:linear-gradient(160deg,#2F6FD6,#1B3F8F)}.q-in{background:linear-gradient(160deg,#D9A93A,#8E651A)}
+.qk[aria-disabled=true]{opacity:.82;cursor:default}.qk[aria-disabled=true]:active{transform:none}
+/* المتصدرون: إكليل حول الدائرة + تاج للأول (صور CSS فقط؛ مفيش تغيير في top3-logic) */
+.me .t3-card{position:relative}
+.me .t3-circ{position:relative}
+.me .t3-circ::before{content:'';position:absolute;inset:-13px;background:url(../img/me/laurel.png) center/contain no-repeat;pointer-events:none}
+.me .t3-r1::after{content:'';position:absolute;top:-15px;left:50%;width:30px;height:25px;z-index:2;transform:translateX(-50%);background:url(../img/me/crown.png) center/contain no-repeat;pointer-events:none}
+.me .t3-circ>*{position:relative;z-index:1}
+.me .t3-circ{width:min(100%,74px)}.me .t3-r1 .t3-circ{width:min(100%,80px)}
+.me .t3-nm{font-size:.62rem}.me .t3-sc{font-size:.72rem}
+.me .t3-sec{margin-bottom:12px}
+.me-noimg .t3-circ::before,.me-noimg .t3-r1::after{display:none}
+.me-noimg .t3-circ{width:min(100%,82px)}
+.me-foot .chk{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--ink)}
+@media (max-width:340px){.me-qk{grid-template-columns:1fr 1fr}.me-tt{padding-inline:80px}}
