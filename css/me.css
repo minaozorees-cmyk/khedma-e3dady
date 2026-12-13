@@ -1352,3 +1352,165 @@ body:has(.gate.me) #bbar a.bb-main.on {
     transition: none !important;
   }
 }
+
+/* ==========================================================================
+   (v9.542) مرحلة الألوان والعمق: أزرق ملكي أغمق، حدود ذهبية متوهجة، ألوان جوهرية،
+   متصدرون معدنيون، دائرة تقدم نيون. كل الظلال ≤ 12px وبدون backdrop-filter (أداء).
+   ========================================================================== */
+.me {
+  background:
+    radial-gradient(90% 20% at 50% 0%, rgba(255, 205, 100, 0.34), transparent 70%),
+    radial-gradient(70% 15% at 92% 24%, rgba(70, 140, 255, 0.45), transparent),
+    radial-gradient(70% 15% at 4% 44%, rgba(150, 95, 255, 0.38), transparent),
+    radial-gradient(80% 15% at 86% 64%, rgba(255, 190, 70, 0.28), transparent),
+    radial-gradient(80% 15% at 8% 85%, rgba(30, 220, 150, 0.26), transparent),
+    linear-gradient(180deg, #0B1E5C 0%, #081548 52%, #040A24 100%);
+}
+
+/* الهيدر: ضوء ذهبي قوي وأشعة */
+.me:not(.me-noimg) .me-top {
+  background:
+    conic-gradient(from 205deg at 80% 42%, transparent 0 8%, rgba(255, 218, 130, 0.26) 11%, transparent 15%, rgba(255, 218, 130, 0.2) 19%, transparent 23%, rgba(255, 218, 130, 0.22) 28%, transparent 33%),
+    radial-gradient(70% 60% at 78% 42%, rgba(255, 214, 110, 0.5), transparent 72%),
+    linear-gradient(180deg, rgba(6, 16, 46, 0.5) 0%, rgba(6, 16, 46, 0.05) 45%, rgba(8, 18, 46, 0.85) 100%),
+    url(../img/me/scene-header.webp) center 58% / cover no-repeat;
+  box-shadow: 0 4px 12px rgba(255, 200, 90, 0.4), inset 0 -12px 12px rgba(8, 18, 46, 0.8);
+}
+.me-hb {
+  border-color: #FFE082;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), 0 0 10px rgba(255, 214, 110, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* الكروت: أزرق أغمق شفاف + حدود ذهبية متوهجة */
+.me .me-hero::before,
+.me .me-hero .me-cnt,
+.me .t3,
+.me .me-box,
+.me .me-tre {
+  border: 1.5px solid rgba(255, 214, 110, 0.92);
+  background: linear-gradient(150deg, rgba(18, 42, 110, 0.78), rgba(5, 14, 48, 0.88));
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.5), 0 0 12px rgba(255, 200, 80, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.me .t3 {
+  background:
+    radial-gradient(70% 55% at 50% 45%, rgba(255, 205, 90, 0.16), transparent 75%),
+    linear-gradient(150deg, rgba(18, 42, 110, 0.78), rgba(5, 14, 48, 0.88));
+}
+
+/* البطاقة الشخصية: زر ذهبي لامع + صورة بإضاءة خلفية */
+.me .me-hero .me-go {
+  background: linear-gradient(180deg, #FFF0A8 0%, #FFD044 38%, #F0A410 72%, #C97A06 100%);
+  border-color: #FFF6CC;
+  box-shadow: 0 0 12px rgba(255, 200, 60, 0.75), 0 3px 6px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.me:not(.me-noimg) .me-hero .me-av-w::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 236, 160, 0.7) 0%, rgba(255, 210, 90, 0.35) 45%, transparent 72%);
+  z-index: 0;
+}
+.me:not(.me-noimg) .me-av {
+  border-color: #FFF0A8;
+  box-shadow: 0 0 12px rgba(255, 220, 110, 0.95);
+}
+
+/* رحلة الكنوز: ضوء ناري خارج من الصندوق */
+.me .me-tre {
+  background:
+    radial-gradient(60% 100% at 18% 58%, rgba(255, 150, 30, 0.6), rgba(255, 190, 60, 0.22) 45%, transparent 72%),
+    linear-gradient(150deg, rgba(14, 30, 86, 0.92), rgba(4, 10, 36, 0.95));
+}
+.me .me-tre .chest img {
+  filter: drop-shadow(0 0 8px rgba(255, 170, 40, 0.95));
+}
+
+/* المتصدرون: معدني + تيجان أكبر ولامعة */
+.me .t3-r1 {
+  background: linear-gradient(180deg, #FFE27A 0%, #F0B020 48%, #8E5A06 100%);
+  box-shadow: 0 0 12px rgba(255, 205, 70, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+.me .t3-r2 {
+  background: linear-gradient(180deg, #A5D0FF 0%, #3F7FE8 50%, #16358A 100%);
+  box-shadow: 0 0 12px rgba(110, 175, 255, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.me .t3-r3 {
+  background: linear-gradient(180deg, #F6B07A 0%, #C86C2C 50%, #6A3010 100%);
+  box-shadow: 0 0 12px rgba(235, 130, 60, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.me .t3-card .t3-circ::after {
+  top: -21px;
+  width: 38px;
+  height: 30px;
+}
+.me .t3-r1 .t3-circ::after {
+  filter: drop-shadow(0 0 5px rgba(255, 225, 110, 0.95));
+}
+.me .t3-nm,
+.me .t3-sc {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+/* ألوان جوهرية: بنفسجي ملكي، زمردي، ذهبي، أزرق ملكي */
+.me-svc .s-ag,
+.qk.q-us {
+  --t: #2F6BFF;
+}
+.me-svc .s-li,
+.qk.q-bl {
+  --t: #0FB878;
+}
+.me-svc .s-cf,
+.me-svc .s-bk,
+.qk.q-gf,
+.ab-all {
+  --t: #7C3AED;
+}
+.qk.q-in,
+.ab-organized {
+  --t: #F2A516;
+}
+.ab-steady {
+  --t: #0E9F9F;
+}
+.me-svc .svc,
+.qk,
+.ab {
+  border: 1px solid color-mix(in srgb, var(--t) 55%, #fff);
+  background: linear-gradient(170deg, color-mix(in srgb, var(--t) 92%, #0A1850), color-mix(in srgb, var(--t) 52%, #05103A));
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--t) 60%, transparent),
+    0 3px 6px rgba(0, 0, 0, 0.35),
+    inset 0 0 12px color-mix(in srgb, var(--t) 65%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+/* دائرة التقدم: أسمك وسطوع نيون */
+.me-circ {
+  width: 78px;
+  height: 78px;
+  background:
+    radial-gradient(closest-side, #091540 63%, transparent 65%),
+    conic-gradient(#3DFFA8 calc(var(--p) * 1%), rgba(255, 255, 255, 0.16) 0);
+  filter: drop-shadow(0 0 6px rgba(61, 255, 168, 0.95));
+}
+.me-circ b {
+  color: #fff;
+  text-shadow: 0 0 6px rgba(61, 255, 168, 0.8);
+}
+
+/* الشريط السفلي: خط ضوئي علوي + تبويب نشط نيون ذهبي */
+body:has(.gate.me) #bbar {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55), 0 0 10px rgba(255, 214, 110, 0.35), inset 0 1px 0 rgba(255, 240, 170, 0.75);
+}
+body:has(.gate.me) #bbar a.on {
+  background: linear-gradient(180deg, rgba(10, 26, 78, 0.95), rgba(5, 14, 48, 0.95));
+  box-shadow: 0 0 0 1.5px #FFE082, 0 0 10px rgba(255, 224, 130, 0.9);
+}
+body:has(.gate.me) #bbar a.bb-main.on {
+  background: none;
+  box-shadow: none;
+}
