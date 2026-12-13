@@ -7,6 +7,7 @@ import * as db from '../../js/db.js';
 import * as LG from '../../js/chmap-logic.js';
 import {esc} from '../../js/consts.js';
 import * as T from '../../js/top3-logic.js';
+import * as G from '../../js/leaderboard-gender.js';   // (v9.533)
 
 const KEY='top3';
 const readCache=async()=>{ try{ const c=await db.get(KEY); return c&&typeof c==='object'&&c.rows&&typeof c.rows==='object'?c:{at:0,rows:{}}; }catch(e){ return {at:0,rows:{}}; } };
@@ -21,7 +22,7 @@ export async function mountTop3(box,{profile,books,attempts,pbox}){
     const meKey=T.keyOf(profile.name,profile.grade);
     let sel=0, cache=await readCache(), live=null;   // live = آخر رد من السيرفر في الجلسة دي (null = لسه/تعذّر)
     const rowsFor=(b)=>live&&Array.isArray(live[b.id])?live[b.id]:(Array.isArray(cache.rows[b.id])?cache.rows[b.id]:null);
-    let open=false;
+    let open=false, genders=await G.cached();
     const paint=()=>{
       const b=cur[sel]||cur[0], rows=rowsFor(b);
       const items={};   // أول محاولة لكل إصحاح من نتايج الجهاز (نفس مصدر «تقدم الامتحانات»)
@@ -35,6 +36,10 @@ export async function mountTop3(box,{profile,books,attempts,pbox}){
       box.innerHTML=T.chipsHtml(cur,sel,esc)+
         (pod?'<div class="t3-sec">🏆 الثلاثة الأوائل — '+esc(b.title)+'</div>'+pod:'')+
         (pbox?'':'<div class="t3-sec">📊 تقدمي — '+esc(b.title)+'</div><div class="t3-prog">'+T.progressHtml({name:profile.name,title:b.title,n:b.n,items,rank:rows?T.myRank(rows,meKey):-1,esc})+'</div>');
+      if(rows&&box.querySelectorAll) for(const r of rows){   // (v9.533) أفاتار حسب النوع
+        const g=genders[T.keyOf(r.name,r.grade)], c=g&&box.querySelectorAll('.t3-r'+r.pos)[0];
+        if(c) c.classList.add(g==='بنت'?'t3-girl':'t3-boy');
+      }
       if(pbox){   // (v9.532) دائرة السفر الجاري + شبكة الإصحاحات المطوية
         const n=b.n, done=Object.keys(items).filter((k)=>k>=1&&k<=n).length, pc=n?Math.min(100,Math.round(done*100/n)):0;
         pbox.classList.toggle('open',open);
@@ -46,6 +51,7 @@ export async function mountTop3(box,{profile,books,attempts,pbox}){
     box.onclick=(e)=>{ const c=e.target.closest&&e.target.closest('[data-t3b]'); if(!c) return; const i=Number(c.dataset.t3b); if(Number.isInteger(i)&&i>=0&&i<cur.length&&i!==sel){ sel=i; paint(); } };
     if(pbox) pbox.onclick=(e)=>{ if(e.target.closest('[data-t3tg]')){ e.stopPropagation(); open=!open; paint(); } };
     paint();
+    const loadG=async()=>{ const g=await G.fetchGenders(cur.map((b)=>b.id),T.keyOf); if(g&&box.isConnected!==false){ genders=g; paint(); } };
     // تحديث من السيرفر في الخلفية (مرة واحدة لكل فتح للصفحة). الفشل بيسيب الكاش زي ما هو.
     if(typeof SY.top3Fetch==='function'){
       const fresh=await SY.top3Fetch(cur.map((b)=>b.id)).catch(()=>null);
@@ -57,6 +63,7 @@ export async function mountTop3(box,{profile,books,attempts,pbox}){
         try{ await db.set(KEY,cache); }catch(e){}
         paint();
       }
+      if(fresh!==false) await loadG();   // بعد top3Fetch عشان التوكن يكون متجدد
     }
   }catch(e){ hide(); }
 }
