@@ -228,3 +228,33 @@ body:has(.gate.me) #bbar a:not(.on):not(.bb-main){color:#A9B6D0}
 .me-cnt{order:1}.me-hero .me-nm{order:2}.me-hero .me-av-w{order:3}.me-go{order:4}
 .me .t3-boy .t3-circ{background-image:url(../img/me/avatar-boy.png)}
 .me .t3-girl .t3-circ{background-image:url(../img/me/avatar-girl.png)}
+
+/* ===== (v9.534) زجاج وتوهج ===== */
+.me{--glass:rgba(255,255,255,.05);--blur:blur(12px) saturate(1.4);--gc1:#E8C468;
+  background:radial-gradient(60% 14% at 90% 22%,rgba(95,162,255,.35),transparent),radial-gradient(60% 14% at 5% 40%,rgba(167,139,250,.30),transparent),radial-gradient(70% 14% at 80% 60%,rgba(232,196,104,.20),transparent),radial-gradient(70% 14% at 10% 80%,rgba(52,216,166,.20),transparent),linear-gradient(180deg,#0A1A45,#08112B 55%,#060B1C)}
+.me .me-hero,.me .me-tre,.me .me-box,.me .me-grp:not(.g-journey),.me .me-foot,.me .t3-card,.me .me-cnt{background:var(--glass);border:1px solid rgba(232,196,104,.6);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:0 0 16px rgba(232,196,104,.28),0 8px 22px rgba(0,0,0,.35),inset 0 0 18px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.3)}
+.me .me-box{border-color:rgba(95,162,255,.6);box-shadow:0 0 16px rgba(95,162,255,.3),inset 0 0 18px rgba(95,162,255,.14),inset 0 1px 0 rgba(255,255,255,.25)}
+/* الهيدر: مشهد الكنيسة */
+.me-top .me-sky,.me-shade{display:none}
+.me:not(.me-noimg) .me-top{height:calc(215px + env(safe-area-inset-top));background:linear-gradient(180deg,rgba(6,16,46,.45),transparent 45%,rgba(8,17,43,.55)),url(../img/me/scene-header.webp) center 70%/cover no-repeat;box-shadow:0 0 26px rgba(255,205,110,.5),inset 0 -14px 30px rgba(255,205,110,.25)}
+.me-top .me-scene{display:none}
+.me-noimg .me-top .me-sky{display:block}
+.me-tt h1{text-shadow:0 0 14px rgba(255,210,110,.8),0 2px 8px #000}
+.me-hb{background:var(--glass);box-shadow:0 0 12px rgba(232,196,104,.6),inset 0 0 10px rgba(255,255,255,.18)}
+/* الكنوز */
+.me .me-tre{min-height:150px;border-style:solid;background:radial-gradient(55% 90% at 82% 55%,rgba(255,196,70,.45),transparent 70%),linear-gradient(120deg,rgba(130,80,220,.22),rgba(255,255,255,.04))}
+.me .me-tre .chest{width:138px;height:126px}
+.me .me-tre .chest img{filter:drop-shadow(0 0 16px rgba(255,200,80,.85)) drop-shadow(0 8px 8px rgba(0,0,0,.5))}
+/* المتصدرون */
+.me .t3-card{--c:#E8C468;border:1.5px solid var(--c);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 16%,transparent),var(--glass));box-shadow:0 0 18px color-mix(in srgb,var(--c) 55%,transparent),inset 0 0 20px color-mix(in srgb,var(--c) 30%,transparent)}
+.me .t3-r2{--c:#D5E2F0}.me .t3-r3{--c:#E0914A}
+.me .t3-nm,.me .t3-sc{text-shadow:0 1px 4px #000}
+/* الأزرار الملونة: زجاج ملوّن */
+.me .me-svc .svc,.me .qk,.me .ab{-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid color-mix(in srgb,var(--t) 85%,white);background:linear-gradient(160deg,color-mix(in srgb,var(--t) 55%,transparent),color-mix(in srgb,var(--t) 18%,transparent));box-shadow:0 0 12px color-mix(in srgb,var(--t) 55%,transparent),inset 0 0 14px color-mix(in srgb,var(--t) 45%,transparent),inset 0 1px 0 rgba(255,255,255,.35)}
+.me .s-ag,.me .q-us{--t:#3B82F6}.me .s-li,.me .q-bl,.me .ab-steady{--t:#1FBF84}.me .s-cf,.me .q-in,.me .ab-organized{--t:#E8B33D}.me .q-gf,.me .ab-all{--t:#9B6BFF}
+.me-go{box-shadow:0 0 22px rgba(232,196,104,.8),inset 0 1px 0 #fff8}
+.me-circ{filter:drop-shadow(0 0 9px rgba(52,216,166,.75))}
+.me-sec{text-shadow:0 0 10px rgba(232,196,104,.7)}
+/* الشريط السفلي */
+body:has(.gate.me) #bbar{background:rgba(255,255,255,.05);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid rgba(232,196,104,.6);box-shadow:0 -4px 18px rgba(232,196,104,.25),inset 0 0 18px rgba(255,255,255,.07)}
+body:has(.gate.me) #bbar a.on{box-shadow:0 0 0 1.5px #F2D98C,0 0 22px 3px rgba(242,201,90,.85),inset 0 0 16px rgba(242,201,90,.55)}
