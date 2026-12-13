@@ -1514,3 +1514,111 @@ body:has(.gate.me) #bbar a.bb-main.on {
   background: none;
   box-shadow: none;
 }
+
+/* ==========================================================================
+   (v9.543) الإطارات الخارجية للحاويات: ذهبي معدني بسمك 2px + توهج + زوايا 24px + خلفية زرقاء ~80%.
+   الحدود المتدرجة بقناع (mask) على ::after بدل border-image (اللي بيكسر الزوايا المستديرة).
+   المتصفحات اللي ما بتدعمش القناع بترجع لحد ذهبي سادة.
+   الحاويات: بطاقة الهوية + كارت الإصحاحات، رحلة الكنوز، المتصدرون، التقدم، أقسام الخدمة، الخدمات السريعة، الإنجازات، القوائم المنسدلة.
+   ========================================================================== */
+.me .me-hero::before,
+.me .me-hero .me-cnt,
+.me .me-tre,
+.me .t3,
+.me .me-box,
+.me .me-qk,
+.me .me-ach,
+.me .me-grp:not(.g-journey) {
+  border: 2px solid #E6C27A;
+  border-radius: 24px;
+  background: linear-gradient(150deg, rgba(14, 34, 98, 0.8), rgba(4, 12, 44, 0.82));
+  box-shadow: 0 0 12px rgba(230, 194, 122, 0.35), 0 6px 10px rgba(0, 0, 0, 0.4), inset 0 0 14px rgba(230, 194, 122, 0.1), inset 0 1px 0 rgba(255, 245, 200, 0.35);
+}
+.me .me-tre {
+  background:
+    radial-gradient(60% 100% at 18% 58%, rgba(255, 150, 30, 0.55), rgba(255, 190, 60, 0.2) 45%, transparent 72%),
+    linear-gradient(150deg, rgba(14, 34, 98, 0.8), rgba(4, 12, 44, 0.82));
+}
+.me .t3 {
+  background:
+    radial-gradient(70% 55% at 50% 45%, rgba(255, 205, 90, 0.14), transparent 75%),
+    linear-gradient(150deg, rgba(14, 34, 98, 0.8), rgba(4, 12, 44, 0.82));
+}
+.me .me-box,
+.me .me-qk,
+.me .me-ach,
+.me .me-grp:not(.g-journey) {
+  position: relative;
+}
+
+/* الخدمات السريعة والإنجازات: حاويات بإطار وعنوانها حبّة على حافتها العليا */
+.me .me-qk,
+.me .me-ach {
+  padding: 30px 10px 12px;
+  margin-bottom: 16px;
+}
+.me .me-sec {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  width: max-content;
+  max-width: 90%;
+  margin: 18px auto -18px;
+  padding: 5px 20px;
+  border-radius: 999px;
+  border: 2px solid #E6C27A;
+  background: linear-gradient(180deg, #162B66, #0B173D);
+  box-shadow: 0 0 10px rgba(230, 194, 122, 0.45), 0 3px 6px rgba(0, 0, 0, 0.45);
+}
+.me .me-sec::before,
+.me .me-sec::after {
+  display: none;
+}
+.me .t3-sec {
+  z-index: 3;
+  border-width: 2px;
+  border-color: #E6C27A;
+}
+
+/* الإطار الذهبي المتدرج (قناع): بيتفعّل بس لو المتصفح بيدعمه */
+@supports ((-webkit-mask-composite: xor) or (mask-composite: exclude)) {
+  .me .me-hero::before,
+  .me .me-hero .me-cnt,
+  .me .me-tre,
+  .me .t3,
+  .me .me-box,
+  .me .me-qk,
+  .me .me-ach,
+  .me .me-grp:not(.g-journey) {
+    border-color: transparent;
+  }
+  .me .me-hero::after,
+  .me .me-hero .me-cnt::after,
+  .me .me-tre::after,
+  .me .t3::after,
+  .me .me-box::after,
+  .me .me-qk::after,
+  .me .me-ach::after,
+  .me .me-grp:not(.g-journey)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 24px;
+    padding: 2px;
+    background: linear-gradient(135deg, #FFF1B8 0%, #E6C27A 24%, #B8862B 50%, #F3D98B 76%, #D4AF37 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .me .me-hero::after {
+    inset-inline-start: 86px;
+  }
+}
+@media (max-width: 350px) {
+  .me .me-hero::after {
+    inset-inline-start: 74px;
+  }
+}
