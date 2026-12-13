@@ -252,14 +252,18 @@ body:has(.gate.me) #bbar a:not(.on):not(.bb-main){color:#A9B6D0}
 .me .me-tre{min-height:150px;border:1px solid var(--gl-line);background:radial-gradient(55% 90% at 82% 55%,rgba(255,196,70,.4),transparent 70%),linear-gradient(120deg,rgba(130,80,220,.22),rgba(255,255,255,.05))}
 .me .me-tre .chest{width:138px;height:126px}
 .me .me-tre .chest img{filter:drop-shadow(0 0 8px rgba(255,200,80,.75))}
-/* المتصدرون: بوكس مستطيل بحدود مضيئة، والتاج والإكليل عايمين فوق الصورة */
-.me .t3{padding-top:16px;overflow:visible}
-.me .t3-card{--c:#E8C468;position:relative;overflow:visible;min-height:150px;padding:16px 4px 22px;border:1.5px solid var(--c);border-radius:18px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 18%,transparent),var(--glass));-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 0 12px color-mix(in srgb,var(--c) 45%,transparent)}
+/* المتصدرون: إطار زجاجي واحد (#t3box) وعنوانه حبّة على حافته، وجواه ٣ بوكسات مدمجة بحدود مضيئة، والتاج عايم فوق الصورة */
+.me .t3{position:relative;margin:26px 0 12px;padding:38px 10px 20px;gap:8px;overflow:visible;border:1px solid rgba(232,196,104,.55);border-radius:24px;background:var(--glass);box-shadow:0 0 12px rgba(232,196,104,.22),inset 0 1px 0 rgba(255,255,255,.2)}
+.me .t3-sec{position:absolute;top:-15px;left:50%;right:auto;transform:translateX(-50%);flex:none;margin:0;padding:5px 16px;border-radius:999px;background:#0C1A44;border:1px solid rgba(232,196,104,.7);box-shadow:0 0 8px rgba(232,196,104,.3);font-size:.8rem;line-height:1.4;white-space:nowrap}
+.me .t3-chips{margin-top:-4px}
+.me .t3-card{--c:#E8C468;position:relative;overflow:visible;min-height:0;padding:12px 3px 16px;border:1.5px solid var(--c);border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 22%,transparent),var(--glass));-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 0 10px color-mix(in srgb,var(--c) 40%,transparent)}
 .me .t3-r1{--c:#E8C468}.me .t3-r2{--c:#D5E2F0}.me .t3-r3{--c:#E0914A}
-.me .t3-card.t3-r1{margin-top:-12px;padding-top:16px}
-.me .t3-card .t3-circ{position:static;padding-top:72px}
-.me .t3-card .t3-circ::before{content:'';position:absolute;inset:8px auto auto 50%;width:86px;height:78px;transform:translateX(-50%)}
-.me .t3-card .t3-circ::after{content:'';position:absolute;inset:-14px auto auto 50%;width:30px;height:24px;transform:translateX(-50%);z-index:2}
+.me .t3-card.t3-r1{margin-top:-6px}
+.me .t3-card .t3-circ{position:static;padding-top:66px;background-size:54px 54px}
+.me .t3-card .t3-circ::before{content:'';position:absolute;inset:10px auto auto 50%;width:60px;height:60px;border:2px solid var(--c);border-radius:50%;background:none;box-shadow:0 0 8px color-mix(in srgb,var(--c) 70%,transparent);filter:none;transform:translateX(-50%)}
+.me .t3-card .t3-circ::after{content:'';position:absolute;inset:-13px auto auto 50%;width:28px;height:22px;transform:translateX(-50%);z-index:2}
+.me .t3-card .t3-circ{background-position:top 13px center}
+.me .t3-nm{font-size:.62rem;line-height:1.35}.me .t3-sc{font-size:.72rem}
 .me .t3-nm,.me .t3-sc{text-shadow:0 1px 3px #000}
 /* بلاطات ملونة: زجاج بدون blur + ظل صغير */
 .me .me-svc .svc,.me .qk,.me .ab{-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid color-mix(in srgb,var(--t) 80%,white);background:linear-gradient(160deg,color-mix(in srgb,var(--t) 58%,transparent),color-mix(in srgb,var(--t) 20%,transparent));box-shadow:0 2px 8px color-mix(in srgb,var(--t) 40%,transparent),inset 0 1px 0 rgba(255,255,255,.35)}
@@ -276,4 +280,20 @@ body:has(.gate.me) #bbar{width:90%;max-width:440px;margin:0 auto 20px;padding:6p
 body:has(.gate.me) #bbar a{border-radius:22px}
 body:has(.gate.me) #bbar a.on{box-shadow:0 0 0 1.5px #F2D98C,0 0 10px rgba(242,201,90,.6)}
 body:has(.gate.me) #bbar a.bb-main.on{box-shadow:none;background:none}
+/* تناسق الأحجام */
+.me-duo{align-items:stretch}
+.me-box{display:flex;flex-direction:column;align-items:stretch}
+.me-box .me-svc,.me-box .me-pr{flex:1}
+.me-box .me-pr{align-items:center}
+.me-circ{width:66px;height:66px}.me-circ b{font-size:1rem}
+.me-pill{min-height:34px;font-size:.7rem}
+.me-svcbox .svc,.me-svcbox .s-cf{min-height:100px}
+.me .qk{min-height:84px;gap:3px;padding:8px 3px}.me .qk .mi.ic img{width:32px;height:32px}.me .qk b{font-size:.66rem}
+.me .ab{padding:8px 3px}.me .ab .mi img{width:30px;height:30px}
+body:has(.gate.me) #bbar{padding:4px 6px;gap:0}
+body:has(.gate.me) #bbar a{padding:4px 2px;gap:1px}
+body:has(.gate.me) #bbar a .bb-i{font-size:1.15rem}
+body:has(.gate.me) #bbar a .bb-t{font-size:.62rem}
+body:has(.gate.me) #bbar a.bb-main{margin-top:-16px}
+body:has(.gate.me) #bbar a.bb-main .bb-i{width:46px;height:46px;font-size:1.3rem}
 @media (max-width:340px){.me .t3-card{padding-inline:2px}}
