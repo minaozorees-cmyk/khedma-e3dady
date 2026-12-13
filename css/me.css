@@ -210,7 +210,7 @@ body:has(.gate.me) #bbar a:not(.on):not(.bb-main){color:#A9B6D0}
 .me .t3-card{--c:#E8C468;border:1px solid var(--c);padding:18px 4px 18px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 45%,#0C1630),#0C1630)}
 .me .t3-r2{--c:#C3D0DE}.me .t3-r3{--c:#C9772B}
 .me .t3-inf,.me .t3-circ small{display:none}
-.me .t3-circ,.me .t3-r1 .t3-circ{display:flex;flex-direction:column;align-items:center;width:100%;aspect-ratio:auto;padding:66px 2px 0;border:0;border-radius:0;box-shadow:none;background:url(../img/me/avatar-neutral.png) top center/62px 62px no-repeat}
+.me .t3-circ,.me .t3-r1 .t3-circ{display:flex;flex-direction:column;align-items:center;width:100%;aspect-ratio:auto;padding:66px 2px 0;border:0;border-radius:0;box-shadow:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%2324386f'/%3E%3Cg fill='%23c3d0de'%3E%3Ccircle cx='32' cy='24' r='11'/%3E%3Cpath d='M12 54c2-22 38-22 40 0-10 11-30 11-40 0z'/%3E%3C/g%3E%3C/svg%3E") top center/62px 62px no-repeat}
 .me .t3-circ::before{inset:-6px auto auto 50%;width:86px;height:78px;transform:translateX(-50%)}
 .me .t3-circ::after{content:'';position:absolute;top:-17px;left:50%;width:28px;height:22px;z-index:2;transform:translateX(-50%);background:url(../img/me/crown.png) center/contain no-repeat}
 .me .t3-r1::after{content:'1';top:auto;bottom:-10px;width:24px;height:24px;border-radius:50%;background:var(--c);color:#111;font:800 .8rem/24px 'Cairo'}
@@ -226,3 +226,5 @@ body:has(.gate.me) #bbar a:not(.on):not(.bb-main){color:#A9B6D0}
 .ab-organized{background:linear-gradient(160deg,#D9A93A,#8E651A)}.ab-steady{background:linear-gradient(160deg,#1F9C9C,#0E5E63)}.ab-all{background:linear-gradient(160deg,#7A4FD8,#3F2A91);cursor:pointer}
 .me-bdg[hidden]{display:none}
 .me-cnt{order:1}.me-hero .me-nm{order:2}.me-hero .me-av-w{order:3}.me-go{order:4}
+.me .t3-boy .t3-circ{background-image:url(../img/me/avatar-boy.png)}
+.me .t3-girl .t3-circ{background-image:url(../img/me/avatar-girl.png)}
