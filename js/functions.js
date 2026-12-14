@@ -3,7 +3,7 @@
 // لو الرابط عندك مختلف عن الاسم، اكتب هنا الجزء الأخير من الرابط الفعلي بالظبط (بدون / وبحروف صغيرة).
 // الافتراضي (لو دوالك اتنشرت بنفس الأسماء): ما تغيّرش حاجة.
 export const FN = {
-  'restore': 'restore',
+  'restore': 'clever-function', // (v9.545) الاسم المعروض في الداشبورد "restore" لكن الـslug الحقيقي للرابط "clever-function" (Supabase ما بيغيّرش الـslug لما تغيّر الاسم المعروض)
   'reset-password': 'reset-password',
   'staff-admin': 'staff-admin',
   'push-send': 'push-send',          // (v9.45) الإشعارات الفعلية
