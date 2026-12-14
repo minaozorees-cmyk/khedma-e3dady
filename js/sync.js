@@ -369,11 +369,12 @@ export async function inboxFetch(profileId){
 }
 // ===== (v9.523) الثلاثة الأوائل لكل سفر جاري (حسابي): RPC top3_for_books. يرجع {bookId:[{pos,name,grade,score,total,done}]} أو null (أوفلاين/فشل مؤقت) أو false (الدالة مش موجودة: 404) =====
 // السيرفر بيرجّع أول ٣ بس وبدون وقت الحل. أي فشل = null والمستدعي يكمّل بالكاش.
-export async function top3Fetch(bookIds){
+// (v9.544) بقت بتاخد الصف: الثلاثة الأوائل من نفس صف المخدوم بس (RPC top3_for_books_grade)
+export async function top3Fetch(bookIds,grade){
   const ids=[...new Set((Array.isArray(bookIds)?bookIds:[]).map(String).filter(Boolean))].slice(0,6);
-  if(!ids.length||!enabled()||offline()) return null;
+  if(!ids.length||!grade||!enabled()||offline()) return null;
   try{ try{ await ensureClaim(); }catch(e){}
-    const r=await api('/rest/v1/rpc/top3_for_books',{method:'POST',body:{p_books:ids}});
+    const r=await api('/rest/v1/rpc/top3_for_books_grade',{method:'POST',body:{p_books:ids,p_grade:String(grade)}});
     if(r.status===404) return false;   // الدالة مش موجودة على السيرفر (اتشالت بالرجوع أو الـSQL ما اتشغّلش): المستدعي يمسح الكاش ويخفي الكارت
     if(!r.ok) return null;
     const rows=await r.json(); if(!Array.isArray(rows)) return null;
