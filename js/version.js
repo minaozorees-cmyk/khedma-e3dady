@@ -25,4 +25,5 @@
 // v9.544: «حسابي» للمخدوم — الثلاثة الأوائل من صف المخدوم نفسه (أولى/ثانية/ثالثة) بدل كل الصفوف (modules/me/top3.js + js/sync.js + js/leaderboard-gender.js + SQL top3_by_grade.sql خارج الزيب)
 // v9.545: إصلاح — استرجاع الحساب كان بيفشل دايماً برسالة "مفيش اتصال بالنت" رغم وجود نت: الـEdge Function "restore" اسمها المعروض في الداشبورد مختلف عن الـslug الحقيقي للرابط (clever-function)، فكل الطلبات كانت بترجع 404 وتتلقّط غلط كـ"أوفلاين" (js/functions.js فقط)
 // v9.546: محفظة الكوبونات (المالك) — المرحلة 1-أ: coupon_ledger + coupon_balances + إعدادات (تاريخ البداية/معدل الرحلة) + شاشة «الأرصدة» (js/wallet.js + modules/owner/wallet.js + supabase/coupon_wallet.sql)
-export const APP_VERSION='v9.546';
+// v9.547: محفظة الكوبونات (المالك) — المرحلة 1-ب: صرف (هدية/رحلة بمضاعفات ١٠٠) + إضافة يدوية (بسبب إجباري) + السجل (فلاتر) + إلغاء العمليات؛ دوال redeem_coupons/add_coupons/void_ledger_entry في supabase/coupon_wallet.sql (اشغّله من جديد) + js/wallet.js + modules/owner/wallet.js
+export const APP_VERSION='v9.547';

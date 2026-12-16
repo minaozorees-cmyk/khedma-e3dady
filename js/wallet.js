@@ -1,7 +1,7 @@
-// (v9.546) منطق محفظة الكوبونات — نقي بلا DOM/سيرفر (قابل للاختبار بـNode). المرحلة 1-أ: الأرصدة + الإعدادات.
+// (v9.546/v9.547) منطق محفظة الكوبونات — نقي بلا DOM/سيرفر (قابل للاختبار بـNode). 1-أ: الأرصدة + الإعدادات. 1-ب: صرف/إضافة يدوية/سجل/إلغاء (التحقق والملخصات واستعلام السجل).
 // الحساب الفعلي (المكسوب/الإضافات/المصروف) بيتم على السيرفر في coupon_balances()؛ هنا تنظيف الرد + بحث/فلتر/ترتيب/مجاميع/تصدير.
 import {normName} from './auth.js';
-import {key,parse} from './dates.js';
+import {key,parse,addDays} from './dates.js';
 import {GRADES} from './coupons.js';
 export const RATE_DEFAULT=15;      // جنيه لكل ١٠٠ كوبون (القيمة الافتراضية لو السيرفر ما رجّعش)
 export const TRIP_BLOCK=100;       // الصرف للرحلة بمضاعفات ١٠٠
@@ -72,9 +72,22 @@ export function sheetRows(rows,meta={}){
   return {rows:out,styles};
 }
 
+const OP_ERRS=[
+  ['start_required','حدّد تاريخ بداية الرصيد من «إعدادات» الأول.'],
+  ['insufficient','الرصيد مش كفاية للكمية دي. حدّث الأرصدة وجرّب تاني.'],
+  ['bad_trip_qty','خصم الرحلة بمضاعفات ١٠٠ فقط.'],
+  ['bad_kind','نوع العملية غير مسموح.'],
+  ['bad_qty','الكمية غير صحيحة.'],
+  ['reason_required','السبب إجباري.'],
+  ['bad_reason','السبب طويل (أقصاه ٥٠٠ حرف).'],
+  ['would_go_negative','مينفعش تلغي الإضافة دي: المخدوم صرف منها ورصيده هيبقى سالب.'],
+  ['already_voided','العملية دي ملغية قبل كده.'],
+  ['not_found','العملية مش موجودة.'],
+  ['unknown_student','المخدوم مش موجود.']];
 // رسالة خطأ مفهومة من رد PostgREST (status + body.code/message)
 export function errText(status,body){
   const code=(body&&body.code)||'', msg=String((body&&(body.message||body.hint))||'');
+  for(const [c,t] of OP_ERRS) if(msg.includes(c)) return t;
   if(/confirm_required/.test(msg)) return 'التاريخ متحدد قبل كده — أكّد التغيير.';
   if(/future_date/.test(msg)) return 'تاريخ البداية ما ينفعش يكون في المستقبل.';
   if(/bad_date|bad_rate/.test(msg)) return 'القيمة المدخلة غير صحيحة.';
@@ -82,4 +95,78 @@ export function errText(status,body){
   if(status===401||status===403) return 'الجلسة انتهت أو غير مصرّح. سجّل الدخول من جديد.';
   if(status===404||code==='PGRST202'||code==='42883'||code==='42P01'||code==='PGRST205') return 'ملف الـSQL الخاص بالمحفظة (supabase/coupon_wallet.sql) لسه ما اتشغّلش في Supabase.';
   return status?'تعذّر التنفيذ (رمز '+status+').':'مفيش اتصال بالنت.';
+}
+
+// ===================== 1-ب: الصرف والإضافة اليدوية والسجل =====================
+export const KINDS={gift:'🎁 هدية',trip:'🚌 خصم رحلة',manual:'✍️ إضافة يدوية',paper:'📄 تسليم ورقي'};
+export const kindLabel=(k)=>KINDS[k]||('🔖 '+String(k||'—'));
+export const MAX_QTY=1000000, MAX_REASON=500;
+export const parseQty=(v)=>{ const t=String(v??'').trim(); return /^\d{1,7}$/.test(t)?Number(t):NaN; };
+export const cleanReason=(v)=>String(v??'').replace(/\s+/g,' ').trim();
+
+// المخدوم في البحث/الاختيار (كل الصفوف بما فيها الخريجين)، أقصى limit نتيجة
+export function matchStudents(rows,q,limit=8){
+  const nq=normName(q||''); if(!nq) return [];
+  const hits=(rows||[]).filter(r=>normName(r.name).includes(nq));
+  hits.sort((a,b)=>(normName(a.name).startsWith(nq)?0:1)-(normName(b.name).startsWith(nq)?0:1)||collator.compare(a.name,b.name));
+  return hits.slice(0,limit);
+}
+// فحص الصرف قبل شاشة التأكيد (السيرفر بيفحص تاني). يرجّع {ok,err,qty,reason}
+export function redeemCheck({balance,qty,kind,reason,startSet=true}){
+  const q=typeof qty==='number'?qty:parseQty(qty), r=cleanReason(reason);
+  if(!startSet) return {ok:false,err:'حدّد تاريخ بداية الرصيد من «إعدادات» الأول.'};
+  if(kind!=='gift'&&kind!=='trip') return {ok:false,err:'اختر نوع الصرف (هدية أو خصم رحلة).'};
+  if(!Number.isInteger(q)||q<=0) return {ok:false,err:'اكتب كمية صحيحة (رقم أكبر من صفر).'};
+  if(q>MAX_QTY) return {ok:false,err:'الكمية كبيرة جداً.'};
+  if(kind==='trip'&&!validTripQty(q)) return {ok:false,err:'خصم الرحلة بمضاعفات ١٠٠ فقط (١٠٠، ٢٠٠، ٣٠٠…).'};
+  if(q>balance) return {ok:false,err:`الرصيد (${balance}) أقل من الكمية (${q}).`};
+  if(r.length>MAX_REASON) return {ok:false,err:'الملاحظة طويلة (أقصاها ٥٠٠ حرف).'};
+  return {ok:true,err:'',qty:q,reason:r};
+}
+// فحص الإضافة اليدوية: السبب إجباري
+export function addCheck({qty,reason,startSet=true}){
+  const q=typeof qty==='number'?qty:parseQty(qty), r=cleanReason(reason);
+  if(!startSet) return {ok:false,err:'حدّد تاريخ بداية الرصيد من «إعدادات» الأول.'};
+  if(!Number.isInteger(q)||q<=0) return {ok:false,err:'اكتب كمية صحيحة (رقم أكبر من صفر).'};
+  if(q>MAX_QTY) return {ok:false,err:'الكمية كبيرة جداً.'};
+  if(!r) return {ok:false,err:'السبب إجباري للإضافة اليدوية.'};
+  if(r.length>MAX_REASON) return {ok:false,err:'السبب طويل (أقصاه ٥٠٠ حرف).'};
+  return {ok:true,err:'',qty:q,reason:r};
+}
+// أسطر ملخص شاشة التأكيد
+export function redeemSummary({name,grade,qty,kind,reason,balance,rate=RATE_DEFAULT}){
+  const L=[`صرف ${qty} كوبون (${kindLabel(kind)}) من ${name}${grade?' — '+grade:''}`];
+  if(kind==='trip') L.push(`قيمة الخصم: ${tripValue(qty,rate)} جنيه`);
+  L.push(`الرصيد: ${balance} ← ${balance-qty}`);
+  if(reason) L.push(`الملاحظة: ${reason}`);
+  return L;
+}
+export function addSummary({name,grade,qty,reason,balance}){
+  return [`إضافة ${qty} كوبون (${kindLabel('manual')}) لـ ${name}${grade?' — '+grade:''}`,`الرصيد: ${balance} ← ${balance+qty}`,`السبب: ${reason}`];
+}
+// إلغاء إضافة هيخلّي الرصيد سالب؟ (تنبيه مسبق في الواجهة؛ السيرفر هو الحَكَم)
+export const voidBlocked=(entry,balance)=>!!entry&&!entry.voided_at&&entry.direction==='in'&&balance-entry.qty<0;
+
+// تنظيف صفوف السجل
+export function parseLedger(rows){
+  return (Array.isArray(rows)?rows:[]).filter(r=>r&&r.id).map(r=>({
+    id:String(r.id), student_key:String(r.student_key||''), student_name:String(r.student_name||'—'), grade:r.grade?String(r.grade):'',
+    direction:r.direction==='out'?'out':'in', kind:String(r.kind||''), qty:int(r.qty),
+    value_egp:r.value_egp==null?null:Number(r.value_egp), batch_id:r.batch_id||null, period_from:r.period_from||null, period_to:r.period_to||null,
+    reason:r.reason?String(r.reason):'', created_at:r.created_at||null, voided_at:r.voided_at||null, void_reason:r.void_reason?String(r.void_reason):''
+  }));
+}
+export const LEDGER_PAGE=50;
+const validDate=(s)=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')&&key(parse(s))===s;
+// مسار REST لقراءة السجل (RLS للمالك). status: all | active (غير الملغية) | voided. بيطلب limit+1 عشان نعرف فيه صفحة تانية
+export function ledgerPath({key:k='',kind='',dir='',status='all',from='',to='',offset=0,limit=LEDGER_PAGE}={}){
+  const q=['select=id,student_key,student_name,grade,direction,kind,qty,value_egp,batch_id,period_from,period_to,reason,created_at,voided_at,void_reason','order=created_at.desc,id.desc'];
+  if(k) q.push('student_key=eq.'+encodeURIComponent(k));
+  if(kind&&/^[a-z_]{1,40}$/.test(kind)) q.push('kind=eq.'+kind);
+  if(dir==='in'||dir==='out') q.push('direction=eq.'+dir);
+  if(status==='active') q.push('voided_at=is.null'); else if(status==='voided') q.push('voided_at=not.is.null');
+  if(validDate(from)) q.push('created_at=gte.'+encodeURIComponent(parse(from).toISOString()));
+  if(validDate(to)) q.push('created_at=lt.'+encodeURIComponent(parse(addDays(to,1)).toISOString()));
+  q.push('limit='+(Math.max(1,int(limit))+1),'offset='+Math.max(0,int(offset)));
+  return '/rest/v1/coupon_ledger?'+q.join('&');
 }
