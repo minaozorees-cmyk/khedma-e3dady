@@ -24,4 +24,5 @@
 // v9.543: «حسابي» للمخدوم — مطابقة المرجع بأداء خفيف (css/me.css فقط): زجاج بـblur(8px) على ٣ عناصر بس وباقي الكروت rgba بدون blur، متصدرون في بوكس بتاج عايم، هيدر مشهد الكنيسة أكبر، شريط سفلي عايم، أيقونة الاعتراف 3D بدل 📅 (بالـCSS)؛ + رفع رقم النسخة لتجديد كاش الـService Worker (sw.js + version.js)
 // v9.544: «حسابي» للمخدوم — الثلاثة الأوائل من صف المخدوم نفسه (أولى/ثانية/ثالثة) بدل كل الصفوف (modules/me/top3.js + js/sync.js + js/leaderboard-gender.js + SQL top3_by_grade.sql خارج الزيب)
 // v9.545: إصلاح — استرجاع الحساب كان بيفشل دايماً برسالة "مفيش اتصال بالنت" رغم وجود نت: الـEdge Function "restore" اسمها المعروض في الداشبورد مختلف عن الـslug الحقيقي للرابط (clever-function)، فكل الطلبات كانت بترجع 404 وتتلقّط غلط كـ"أوفلاين" (js/functions.js فقط)
-export const APP_VERSION='v9.545';
+// v9.546: محفظة الكوبونات (المالك) — المرحلة 1-أ: coupon_ledger + coupon_balances + إعدادات (تاريخ البداية/معدل الرحلة) + شاشة «الأرصدة» (js/wallet.js + modules/owner/wallet.js + supabase/coupon_wallet.sql)
+export const APP_VERSION='v9.546';
