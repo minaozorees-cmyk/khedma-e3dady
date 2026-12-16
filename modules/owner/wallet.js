@@ -1,12 +1,12 @@
-// (v9.546/v9.547) 💰 محفظة الكوبونات — المالك فقط.
+// (v9.546/v9.547/v9.548) 💰 محفظة الكوبونات — المالك فقط.
 // 1-أ: «الأرصدة» + «إعدادات» (تاريخ البداية + معدل الرحلة). 1-ب: «صرف» + «إضافة يدوية» + «السجل» (فلاتر + إلغاء).
-// التسوية والأرشيف في 1-ج. المنطق في js/wallet.js، والحساب والفحص الفعلي على السيرفر (الدوال بتتحقق من الدور والرصيد).
+// 1-ج: «تسوية» الأسبوع (معاينة ← تأكيد ← تنفيذ تحت دفعة واحدة) + «الدفعات» داخل السجل (إلغاء دفعة) + «الأرشيف» (تصدير ثم مسح الخريج). المنطق في js/wallet.js، والحساب والفحص الفعلي على السيرفر (الدوال بتتحقق من الدور والرصيد).
 import * as SY from '../../js/sync.js';
 import {esc} from '../../js/consts.js';
 import {key,n} from '../../js/dates.js';
 import {SB} from '../../js/sapi.js';
 import * as W from '../../js/wallet.js';
-import {GRADES} from '../../js/coupons.js';
+import {GRADES,rangeLabel} from '../../js/coupons.js';
 import {buildXlsx} from '../../js/xlsx-lite.js';
 
 const LIMIT=300;   // أقصى عدد صفوف أرصدة بتترسم مرة واحدة (البحث بيضيّق)
@@ -18,13 +18,16 @@ async function call(path,opts){
   return j;
 }
 const rpc=(name,body)=>call('/rest/v1/rpc/'+name,{method:'POST',body:body||{}});
-function downloadXlsx(rows,meta){
-  const {rows:rr,styles}=W.sheetRows(rows,meta), bytes=buildXlsx({rows:rr,styles,widths:[28,20,10,12,12,12,12],sheetName:'الأرصدة'});
+function saveXlsx(bytes,name){
   const url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
-  const a=document.createElement('a'); a.href=url; a.download=`coupon_balances_${key()}.xlsx`; document.body.appendChild(a); a.click(); a.remove();
+  const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-const TABS=[['bal','📊 الأرصدة'],['out','💸 صرف'],['in','➕ إضافة يدوية'],['led','📜 السجل'],['set','⚙️ إعدادات']];
+function downloadXlsx(rows,meta){
+  const {rows:rr,styles}=W.sheetRows(rows,meta);
+  saveXlsx(buildXlsx({rows:rr,styles,widths:[28,20,10,12,12,12,12],sheetName:'الأرصدة'}),`coupon_balances_${key()}.xlsx`);
+}
+const TABS=[['bal','📊 الأرصدة'],['out','💸 صرف'],['in','➕ إضافة يدوية'],['stl','🧹 تسوية'],['led','📜 السجل'],['arc','🗄️ الأرشيف'],['set','⚙️ إعدادات']];
 const WARN='display:inline;padding:1px 6px;font-size:.75rem';
 
 export async function mount(el,{role}={}){
@@ -35,8 +38,11 @@ export async function mount(el,{role}={}){
     g:{key:'',qty:'',reason:''},                      // إضافة يدوية
     pq:{f:'',g:'',l:''},                              // نص بحث المخدوم لكل منتقي
     op:null,opBusy:false,                             // عملية منتظرة التأكيد
-    led:{rows:[],loaded:false,stale:true,busy:false,more:false,err:'',key:'',kind:'',dir:'',status:'all',from:'',to:'',offset:0},
-    vd:null};                                         // إلغاء جاري: {id,reason}
+    led:{rows:[],loaded:false,stale:true,busy:false,more:false,err:'',key:'',kind:'',dir:'',status:'all',from:'',to:'',offset:0,showBatches:false},
+    vd:null,vb:null,                                  // إلغاء عملية / إلغاء دفعة جاري: {id,reason}
+    st:{mode:'prev',from:'',to:'',pv:null,range:null,excluded:new Set(),force:false,busy:false},   // التسوية
+    bt:{rows:[],loaded:false,busy:false,err:''},    // الدفعات
+    arc:{q:'',exported:{},pg:null,typed:'',busyKey:''}};   // الأرشيف                                         // إلغاء جاري: {id,reason}
   const root=document.createElement('div'); root.className='gate'; root.style.maxWidth='720px'; el.replaceChildren(root);
   const $=(s)=>root.querySelector(s);
   const view=()=>W.sortRows(W.filterRows(S.data.rows,{q:S.q,grade:S.grade,status:S.status}),S.sort);
@@ -69,7 +75,7 @@ export async function mount(el,{role}={}){
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">${gb('','كل الصفوف')}${GRADES.map(g=>gb(g,g.replace(' الإعدادي',''))).join('')}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><span class="hint" style="align-self:center">ترتيب:</span>${so('balance','الرصيد')}${so('name','الاسم')}${so('earned','المكسوب')}${so('grade','الصف')}</div></div>
       <div id="wl">${listHtml()}</div>
-      <div class="card2"><button class="btn sec" data-a="xlsx">📤 تصدير Excel (الظاهر حالياً)</button>${msgBox()}</div>`;
+      <div class="card2"><button class="btn sec" data-a="xlsx">📤 تصدير Excel (الظاهر حالياً)</button> <button class="btn sec" data-a="tab" data-t="stl">🧹 تسوية الأسبوع</button>${msgBox()}</div>`;
   }
 
   // ---------- منتقي المخدوم (مشترك: صرف / إضافة / فلتر السجل) ----------
@@ -84,10 +90,12 @@ export async function mount(el,{role}={}){
     return `<div class="fld"><label for="wp-${c}">🔎 ابحث باسم المخدوم</label><input id="wp-${c}" type="search" value="${esc(S.pq[c])}" autocomplete="off"></div><div id="wpl-${c}">${pickList(c)}</div>`;
   }
   function confirmBox(){
-    const op=S.op;
-    return `<div class="card2"><b>${op.type==='out'?'💸 تأكيد الصرف':'➕ تأكيد الإضافة'}</b>${op.lines.map(l=>`<div class="row"><span>${esc(l)}</span></div>`).join('')}
-      <div class="warn">${op.type==='out'?'العملية بتتسجّل في السجل وممكن تتلغي بعد كده بسبب.':'الإضافة بتغيّر الرصيد وبتتسجّل بسببها. راجع الأرقام كويس.'}</div>
-      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" data-a="doop"${S.opBusy?' disabled':''}>${op.type==='out'?'✅ تأكيد الصرف':'✅ تأكيد الإضافة'}</button><button class="btn sec" data-a="cancelop"${S.opBusy?' disabled':''}>↩️ رجوع</button></div></div>${msgBox()}`;
+    const op=S.op, T={out:['💸 تأكيد الصرف','العملية بتتسجّل في السجل وممكن تتلغي بعد كده بسبب.','✅ تأكيد الصرف'],
+      in:['➕ تأكيد الإضافة','الإضافة بتغيّر الرصيد وبتتسجّل بسببها. راجع الأرقام كويس.','✅ تأكيد الإضافة'],
+      stl:['🧹 تأكيد التسوية','التسوية بتسجّل صرف «📄 تسليم ورقي» لكل مخدوم تحت دفعة واحدة. تقدر تلغي الدفعة كلها من «السجل ← 📦 الدفعات».','✅ تنفيذ التسوية']}[op.type];
+    return `<div class="card2"><b>${T[0]}</b>${op.lines.map(l=>`<div class="row"><span>${esc(l)}</span></div>`).join('')}
+      <div class="warn">${T[1]}</div>
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" data-a="doop"${S.opBusy?' disabled':''}>${T[2]}</button><button class="btn sec" data-a="cancelop"${S.opBusy?' disabled':''}>↩️ رجوع</button></div></div>${msgBox()}`;
   }
 
   // ---------- صرف ----------
@@ -154,7 +162,7 @@ export async function mount(el,{role}={}){
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">${fb('dir','','الاتنين')}${fb('dir','out','🔴 صرف')}${fb('dir','in','🟢 إضافة')}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">${fb('status','all','الكل')}${fb('status','active','غير الملغية')}${fb('status','voided','الملغية')}</div>
       <div style="display:flex;gap:8px"><div class="fld" style="flex:1"><label for="wl-f">من</label><input id="wl-f" type="date" value="${esc(L.from)}"></div><div class="fld" style="flex:1"><label for="wl-t">إلى</label><input id="wl-t" type="date" value="${esc(L.to)}"></div></div>
-      <button class="btn sec" style="${SB}" data-a="ledreload"${L.busy?' disabled':''}>🔄 تحديث السجل</button>${msgBox()}</div>${body}`;
+      <button class="btn sec" style="${SB}" data-a="ledreload"${L.busy?' disabled':''}>🔄 تحديث السجل</button> <button class="btn${L.showBatches?'':' sec'}" style="${SB}" data-a="batches">📦 الدفعات</button>${msgBox()}</div>${L.showBatches?batchesHtml():''}${body}`;
   }
 
   // ---------- إعدادات ----------
@@ -172,12 +180,93 @@ export async function mount(el,{role}={}){
       ${msgBox()}`;
   }
 
+  // ---------- دفعات التسوية (داخل السجل) ----------
+  function batchesHtml(){
+    const B=S.bt; let body;
+    if(B.busy&&!B.rows.length) body='<div class="ph">جارٍ تحميل الدفعات…</div>';
+    else if(B.err) body=`<div class="err">${esc(B.err)}</div>`;
+    else if(!B.rows.length) body='<div class="hint">مفيش دفعات تسوية لسه.</div>';
+    else body=B.rows.map(b=>{
+      const st=W.batchStatus(b);
+      let h=`<div class="row" style="align-items:flex-start${st==='voided'?';opacity:.6':''}"><span>📦 <b>${esc(rangeLabel(b.from,b.to))}</b><div class="hint">${esc(stamp(b.created_at))} · ${n(b.students)} مخدوم · ${n(b.total)} كوبون${st==='partial'?` · الفعّال ${n(b.active_students)} (${n(b.active_total)} كوبون)`:''}</div>${st==='voided'?`<div class="warn" style="${WARN}">↩️ ملغاة بالكامل</div>`:''}</span>${st==='voided'?'':`<button class="btn sec" style="${SB}" data-a="vbatch" data-id="${esc(b.batch_id)}">↩️ إلغاء الدفعة</button>`}</div>`;
+      if(S.vb&&S.vb.id===b.batch_id) h+=`<div class="card2"><b>↩️ إلغاء دفعة التسوية</b><div class="hint">هيتلغي صرف كل المخدومين اللي لسه فعّالين في الدفعة (${n(b.active_students)} مخدوم، ${n(b.active_total)} كوبون) وكوبوناتهم هترجع لأرصدتهم. نهائي وما فيش «فك إلغاء».</div>
+        <div class="fld"><label for="wb-r">سبب إلغاء الدفعة (إجباري)</label><input id="wb-r" type="text" maxlength="500" value="${esc(S.vb.reason)}" autocomplete="off"></div>
+        <div style="display:flex;gap:8px"><button class="btn" data-a="vbsubmit"${S.opBusy?' disabled':''}>تأكيد إلغاء الدفعة</button><button class="btn sec" data-a="vbcancel"${S.opBusy?' disabled':''}>رجوع</button></div></div>`;
+      return h;
+    }).join('');
+    return `<div class="card2"><b>📦 دفعات التسوية</b><div class="hint">آخر ٥٠ دفعة. الفرق بين العدد الكلي والفعّال معناه إن بعض عملياتها اتلغت لوحدها من السجل.</div>${body}<button class="btn sec" style="${SB}" data-a="batches" data-r="1">🔄 تحديث الدفعات</button></div>`;
+  }
+
+  // ---------- تسوية الأسبوع ----------
+  const stlPeriod=()=>W.periodFor(S.st.mode,key(),S.st.from,S.st.to);
+  function previewHtml(){
+    const pv=S.st.pv, t=W.previewTotals(pv.rows,S.st.excluded), ov=pv.overlaps.length>0, blocked=!t.students||(ov&&!S.st.force);
+    let h=`<div class="card2"><b>🔍 معاينة التسوية</b><div class="hint">الفترة الفعلية: <b>${esc(rangeLabel(pv.from,pv.to))}</b></div>`;
+    if(pv.clamped) h+=`<div class="warn">الفترة اتقصّت: مفيش حاجة بتتسوّى قبل تاريخ بداية الرصيد (${esc(pv.start)}) أو بعد النهارده.</div>`;
+    if(ov) h+=`<div class="warn">⚠️ فيه تسوية غير ملغية متداخلة مع الفترة دي:${pv.overlaps.map(o=>`<div>📦 ${esc(rangeLabel(o.from,o.to))} — ${n(o.students)} مخدوم، ${n(o.total)} كوبون (${esc(stamp(o.created_at))})</div>`).join('')}<div style="margin-top:6px"><button class="btn${S.st.force?'':' sec'}" style="${SB}" data-a="stforce">${S.st.force?'☑':'☐'} أعرف إن فيه تسوية متداخلة وعايز أكمل</button></div><div class="hint">الأحسن تلغي الدفعة السابقة من «السجل ← 📦 الدفعات» بدل ما تسوّي فوقها.</div></div>`;
+    if(!pv.rows.length) return h+'<div class="hint">مفيش مخدوم عنده كوبونات في الفترة دي.</div></div>';
+    h+=`<div class="hint">المحدّد: <b>${n(t.students)}</b> مخدوم، إجمالي <b>${n(t.total)}</b> كوبون${t.capped?` · ⚠️ ${n(t.capped)} رصيدهم أقل من كوبونات الفترة (هيتسوّوا بالمتاح)`:''}${t.zero?` · ${n(t.zero)} رصيدهم صفر (مش هيتسوّوا)`:''}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><button class="btn sec" style="${SB}" data-a="stall">✓ تحديد الكل</button><button class="btn sec" style="${SB}" data-a="stnone">☐ إلغاء الكل</button></div>
+      ${pv.rows.map(r=>{ const off=r.qty<=0, on=!off&&!S.st.excluded.has(r.key);
+        return `<div class="row" style="align-items:flex-start${off?';opacity:.55':''}"><span>${off?'⛔':`<button class="btn${on?'':' sec'}" style="${SB}" data-a="stx" data-k="${esc(r.key)}">${on?'☑':'☐'}</button>`} ${esc(r.name)}${r.archived?' 🎓':''}<div class="hint">${esc(r.grade||'—')} · كوبونات الفترة ${n(r.count)} · الرصيد ${n(r.balance)}${r.capped&&!off?` · <span class="warn" style="${WARN}">⚠️ هيتسوّى ${n(r.qty)} بس</span>`:''}${off?' · رصيده صفر — مش هيتسوّى':''}</div></span><span style="text-align:center"><b>${n(r.qty)}</b><div class="hint">هيتسوّى</div></span></div>`; }).join('')}
+      <button class="btn" data-a="streview"${blocked?' disabled':''} style="margin-top:8px">متابعة للتأكيد</button></div>`;
+    return h;
+  }
+  function stlTab(){
+    if(!S.data.startSet) return lock();
+    if(S.op&&S.op.type==='stl') return confirmBox();
+    const st=S.st, per=stlPeriod(), mb=(m,l)=>`<button class="btn${st.mode===m?'':' sec'}" style="${SB}" data-a="stmode" data-m="${m}">${l}</button>`;
+    let h=`<div class="card2"><b>🧹 تسوية الأسبوع</b><div class="hint">لو وزّعت الكوبونات الأسبوعية ورقياً، التسوية بتصفّر <b>كوبونات الفترة المختارة بس</b> (بتتسجّل صرف «📄 تسليم ورقي» لكل مخدوم تحت دفعة واحدة، وتقدر تلغيها). مش بتمسّ كوبونات الأسابيع التانية. الرقم ممكن يختلف عن التقرير الورقي لمخدوم حلّ نفس الإصحاح من حسابين (هنا بيتحسب مرة).</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${mb('prev','الأسبوع اللي فات')}${mb('cur','الأسبوع الحالي')}${mb('custom','تاريخ يدوي')}</div>
+      ${st.mode==='custom'?`<div style="display:flex;gap:8px"><div class="fld" style="flex:1"><label for="wt-f">من</label><input id="wt-f" type="date" value="${esc(st.from)}"></div><div class="fld" style="flex:1"><label for="wt-t">إلى</label><input id="wt-t" type="date" value="${esc(st.to)}"></div></div>`:''}
+      <div class="hint">${per?`الفترة: <b>${esc(rangeLabel(per[0],per[1]))}</b>`:'اختر تاريخ صحيح (من قبل إلى، وأقصاها ٤٠٠ يوم).'}</div>
+      <button class="btn" data-a="stpreview"${per&&!st.busy?'':' disabled'}>🔍 معاينة (بدون أي تغيير)</button></div>`;
+    if(st.pv) h+=previewHtml();
+    return h+msgBox();
+  }
+
+  // ---------- الأرشيف ----------
+  function arcListHtml(){
+    const rows=W.archiveRows(S.data.rows,S.arc.q);
+    if(!rows.length) return '<div class="hint">مفيش خريجين مؤرشفين ولا حسابات ممسوحة لسه.</div>';
+    return rows.map(r=>{
+      const ex=!!S.arc.exported[r.key], pg=S.arc.pg===r.key;
+      let h=`<div class="row" style="align-items:flex-start"><span>👤 <b>${esc(r.name)}</b> <span class="hint" style="display:inline">${r.orphan?'🗑️ حسابه اتمسح':'🎓 خريج'}</span><div class="hint">${esc(r.grade||'—')} · الرصيد ${n(r.balance)} · ${n(r.ledger_n)} عملية في السجل${r.orphan?'':' · المكسوب من نتايج امتحاناته مش بيتمسح من هنا'}</div></span>
+        <span style="display:flex;flex-direction:column;gap:6px"><button class="btn sec" style="${SB}" data-a="arcexp" data-k="${esc(r.key)}"${S.arc.busyKey?' disabled':''}>📤 تصدير</button>${W.canPurge(r)?`<button class="btn${ex?'':' sec'}" style="${SB}" data-a="purge" data-k="${esc(r.key)}">🗑️ مسح</button>`:''}</span></div>`;
+      if(pg) h+=`<div class="card2"><b>🗑️ مسح محفظة ${esc(r.name)} نهائياً</b><div class="warn">هيتمسح كل سجل عملياته (${n(r.ledger_n)} عملية) نهائياً ومفيش رجوع. نتايج الامتحانات ما بتتأثرش. اتصدّر ملف Excel بالسجل قبل كده ✅</div>
+        <div class="fld"><label for="wa-t">اكتب اسمه للتأكيد: <b>${esc(r.name)}</b></label><input id="wa-t" type="text" value="${esc(S.arc.typed)}" autocomplete="off"></div>
+        <div style="display:flex;gap:8px"><button class="btn" data-a="purgeok"${S.opBusy?' disabled':''}>🗑️ مسح نهائي</button><button class="btn sec" data-a="purgecancel"${S.opBusy?' disabled':''}>رجوع</button></div></div>`;
+      return h;
+    }).join('');
+  }
+  function arcTab(){
+    return `<div class="card2"><b>🗄️ أرشيف الخريجين</b><div class="hint">الخريجين المؤرشفين، واللي حسابهم اتمسح وفضل له سجل. الخطوات: <b>١) تصدير Excel</b> لرصيده وسجله، <b>٢) مسح</b> بتأكيد باسمه. المسح بيشيل سجل عملياته بس (نتايج الامتحانات ما بتتلمسش)، وممنوع قبل التصدير.</div>
+      <div class="fld"><label for="wa-q">🔎 بحث بالاسم</label><input id="wa-q" type="search" value="${esc(S.arc.q)}" autocomplete="off"></div>
+      <div id="wal">${arcListHtml()}</div>${msgBox()}</div>`;
+  }
+  async function exportStudent(k){
+    const r=find(k); if(!r||S.arc.busyKey) return; S.arc.busyKey=k; S.msg=''; paint();
+    try{
+      let all=[],off=0;
+      for(;;){ const j=W.parseLedger(await call(W.ledgerPath({key:k,limit:500,offset:off}))); all=all.concat(j.slice(0,500)); if(j.length<=500||off>=20000) break; off+=500; }
+      const sh=W.archiveSheet(r,all.slice().reverse());
+      saveXlsx(buildXlsx({rows:sh.rows,styles:sh.styles,widths:[18,18,10,10,12,32,22,22,8],sheetName:'المحفظة'}),`coupon_wallet_${r.name.replace(/[\\/:*?"<>|\s]+/g,'_')}_${key()}.xlsx`);
+      S.arc.exported[k]=true; S.msg=`✅ اتصدّر ملف Excel (${all.length} عملية). دلوقتي تقدر تمسح.`;
+    }catch(e){ S.msg=W.errText(e.status,e.body); }
+    S.arc.busyKey=''; paint();
+  }
+  async function loadBatches(){
+    const B=S.bt; if(B.busy) return; B.busy=true; B.err=''; paint();
+    try{ B.rows=W.parseBatches(await rpc('coupon_batches')); B.loaded=true; }catch(e){ B.err=W.errText(e.status,e.body); }
+    B.busy=false; paint();
+  }
+
   function paint(){
     const d=S.data, tb=([t,l])=>`<button class="btn${S.tab===t?'':' sec'}" style="${SB}" data-a="tab" data-t="${t}">${l}</button>`;
     let body;
     if(S.busy&&!d) body='<div class="ph">جارٍ تحميل الأرصدة…</div>';
     else if(!d) body=`<div class="err">${esc(S.err||'تعذّر تحميل الأرصدة.')}</div>`;
-    else body=S.tab==='set'?setTab():S.tab==='out'?outTab():S.tab==='in'?inTab():S.tab==='led'?ledTab():balTab();
+    else body=S.tab==='set'?setTab():S.tab==='out'?outTab():S.tab==='in'?inTab():S.tab==='stl'?stlTab():S.tab==='arc'?arcTab():S.tab==='led'?ledTab():balTab();
     root.innerHTML=`<div class="card2"><b>💰 محفظة الكوبونات</b>
       <div class="hint">رصيد كل مخدوم = المكسوب (كوبون لكل إصحاح أول محاولة) + المضاف − المصروف. المخدوم = نفس الاسم بغض النظر عن الصف أو عدد الحسابات.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${TABS.map(tb).join('')}<button class="btn sec" style="${SB}" data-a="refresh"${S.busy?' disabled':''}>🔄 تحديث</button></div>
@@ -216,14 +305,19 @@ export async function mount(el,{role}={}){
   // تنفيذ عملية (صرف/إضافة/إلغاء): بعدها نعيد تحميل الأرصدة، والسجل يتحمّل عند فتحه
   async function run(fn,body,okMsg,after){
     if(S.opBusy) return; S.opBusy=true; S.msg=''; paint();
-    try{ await rpc(fn,body); S.msg=okMsg; after&&after(); S.led.stale=true; S.opBusy=false; await load(); if(S.tab==='led') await loadLedger(false); }
-    catch(e){ S.msg=W.errText(e.status,e.body); S.opBusy=false; if(e.body&&/insufficient|would_go_negative|already_voided/.test(String(e.body.message||''))){ S.op=null; await load(); } else paint(); }
+    try{
+      const j=await rpc(fn,body); S.msg=typeof okMsg==='function'?okMsg(j):okMsg; after&&after(); S.led.stale=true; S.bt.loaded=false; S.opBusy=false; await load();
+      if(S.tab==='led'){ await loadLedger(false); if(S.led.showBatches) await loadBatches(); }
+    }catch(e){
+      S.msg=W.errText(e.status,e.body); S.opBusy=false;
+      if(e.body&&/insufficient|would_go_negative|already_voided|overlap|nothing_to_settle/.test(String(e.body.message||''))){ S.op=null; S.st.pv=null; S.st.excluded=new Set(); S.st.force=false; await load(); if(S.tab==='led'&&S.led.showBatches) await loadBatches(); } else paint();
+    }
   }
 
   root.onclick=async(e)=>{
     const t=e.target.closest('[data-a]'); if(!t||t.disabled) return; const a=t.dataset.a, D=t.dataset;
     if(a==='tab'){
-      S.tab=TABS.some(x=>x[0]===D.t)?D.t:'bal'; S.msg=''; S.confirm=null; S.op=null; S.vd=null; paint();
+      S.tab=TABS.some(x=>x[0]===D.t)?D.t:'bal'; S.msg=''; S.confirm=null; S.op=null; S.vd=null; S.vb=null; S.arc.pg=null; paint();
       if(S.tab==='led'&&S.data&&(S.led.stale||!S.led.loaded)) await loadLedger(false);
       return;
     }
@@ -257,7 +351,8 @@ export async function mount(el,{role}={}){
     if(a==='doop'){
       const op=S.op; if(!op) return;
       if(op.type==='out') await run('redeem_coupons',{p_key:op.key,p_qty:op.qty,p_kind:op.kind,p_reason:op.reason||null},'✅ اتسجّل الصرف',()=>{ S.op=null; S.f={key:'',kind:'gift',qty:'',reason:''}; });
-      else await run('add_coupons',{p_key:op.key,p_qty:op.qty,p_reason:op.reason},'✅ اتضافت الكوبونات',()=>{ S.op=null; S.g={key:'',qty:'',reason:''}; });
+      else if(op.type==='in') await run('add_coupons',{p_key:op.key,p_qty:op.qty,p_reason:op.reason},'✅ اتضافت الكوبونات',()=>{ S.op=null; S.g={key:'',qty:'',reason:''}; });
+      else if(op.type==='stl') await run('settle_period',{p_from:op.range[0],p_to:op.range[1],p_exclude:op.exclude,p_force:op.force},(j)=>`✅ اتسوّى ${j.students} مخدوم، إجمالي ${j.total} كوبون (الفترة ${j.from} → ${j.to}). تقدر تلغي الدفعة من «السجل ← 📦 الدفعات».`,()=>{ S.op=null; S.st.pv=null; S.st.excluded=new Set(); S.st.force=false; });
       return;
     }
     // السجل
@@ -269,6 +364,44 @@ export async function mount(el,{role}={}){
     if(a==='voidsubmit'){
       const r=W.cleanReason(S.vd&&S.vd.reason); if(!r){ S.msg='سبب الإلغاء إجباري.'; paint(); return; }
       await run('void_ledger_entry',{p_id:S.vd.id,p_reason:r},'✅ اتلغت العملية',()=>{ S.vd=null; }); return;
+    }
+    // تسوية الأسبوع
+    if(a==='stmode'){ const m=['prev','cur','custom'].includes(D.m)?D.m:'prev'; if(m==='custom'&&S.st.mode!=='custom'){ const d=W.periodFor(S.st.mode==='cur'?'cur':'prev',key()); S.st.from=d[0]; S.st.to=d[1]; } S.st.mode=m; S.st.pv=null; S.st.excluded=new Set(); S.st.force=false; S.msg=''; paint(); return; }
+    if(a==='stpreview'){
+      const per=stlPeriod(); if(!per){ S.msg='اختر فترة صحيحة.'; paint(); return; }
+      S.st.busy=true; S.msg=''; S.st.pv=null; paint();
+      try{ S.st.pv=W.parsePreview(await rpc('preview_settlement',{p_from:per[0],p_to:per[1]})); S.st.range=per; S.st.excluded=new Set(); S.st.force=false; }
+      catch(e){ S.msg=W.errText(e.status,e.body); }
+      S.st.busy=false; paint(); return;
+    }
+    if(a==='stx'){ if(S.st.excluded.has(D.k)) S.st.excluded.delete(D.k); else S.st.excluded.add(D.k); paint(); return; }
+    if(a==='stall'){ S.st.excluded=new Set(); paint(); return; }
+    if(a==='stnone'){ S.st.excluded=new Set((S.st.pv?S.st.pv.rows:[]).filter(r=>r.qty>0).map(r=>r.key)); paint(); return; }
+    if(a==='stforce'){ S.st.force=!S.st.force; paint(); return; }
+    if(a==='streview'){
+      const pv=S.st.pv; if(!pv) return; const t=W.previewTotals(pv.rows,S.st.excluded);
+      if(!t.students){ S.msg='مفيش حد محدّد للتسوية.'; paint(); return; }
+      if(pv.overlaps.length&&!S.st.force){ S.msg='فيه تسوية متداخلة: علّم «أعرف إن فيه تسوية متداخلة» لو عايز تكمل.'; paint(); return; }
+      const exc=pv.rows.filter(r=>r.qty>0&&S.st.excluded.has(r.key)).map(r=>r.key), force=pv.overlaps.length>0&&S.st.force;
+      S.msg=''; S.op={type:'stl',range:S.st.range,exclude:exc,force,lines:[W.settleSummary({from:pv.from,to:pv.to,students:t.students,total:t.total}),...(exc.length?[`مستبعد ${exc.length} مخدوم`]:[]),...(t.capped?[`${t.capped} مخدوم هيتسوّوا بالمتاح من رصيدهم (أقل من كوبونات الفترة)`]:[]),...(force?['⚠️ تسوية فوق تسوية سابقة متداخلة (بتأكيد صريح)']:[])]}; paint(); return;
+    }
+    // الدفعات (داخل السجل)
+    if(a==='batches'){ if(D.r){ await loadBatches(); return; } S.led.showBatches=!S.led.showBatches; S.vb=null; paint(); if(S.led.showBatches&&!S.bt.loaded) await loadBatches(); return; }
+    if(a==='vbatch'){ S.vb={id:D.id,reason:''}; S.msg=''; paint(); return; }
+    if(a==='vbcancel'){ S.vb=null; paint(); return; }
+    if(a==='vbsubmit'){
+      const r=W.cleanReason(S.vb&&S.vb.reason); if(!r){ S.msg='سبب إلغاء الدفعة إجباري.'; paint(); return; }
+      await run('void_batch',{p_batch:S.vb.id,p_reason:r},(j)=>`✅ اتلغت الدفعة (${j.students} مخدوم، ${j.total} كوبون رجعوا لأرصدتهم)`,()=>{ S.vb=null; }); return;
+    }
+    // الأرشيف
+    if(a==='arcexp'){ await exportStudent(D.k); return; }
+    if(a==='purge'){ const r=find(D.k); if(!r||!W.canPurge(r)) return; if(!S.arc.exported[D.k]){ S.msg='🔒 صدّر ملف Excel الأول (زر «📤 تصدير») وبعدها تقدر تمسح.'; paint(); return; } S.arc.pg=D.k; S.arc.typed=''; S.msg=''; paint(); return; }
+    if(a==='purgecancel'){ S.arc.pg=null; paint(); return; }
+    if(a==='purgeok'){
+      const k=S.arc.pg, r=find(k); if(!r) return;
+      if(!S.arc.exported[k]){ S.msg='🔒 صدّر ملف Excel الأول.'; paint(); return; }
+      if(!W.purgeNameOk(S.arc.typed,r.name)){ S.msg='الاسم المكتوب مش مطابق. اكتب اسم المخدوم زي ما هو ظاهر.'; paint(); return; }
+      await run('purge_graduate_wallet',{p_key:k},(j)=>`✅ اتمسح سجل ${r.name} (${j.rows} عملية)`,()=>{ S.arc.pg=null; S.arc.typed=''; delete S.arc.exported[k]; }); return;
     }
     // إعدادات
     if(a==='savestart'){
@@ -295,12 +428,16 @@ export async function mount(el,{role}={}){
     else if(id==='wf-r') S.f.reason=v;
     else if(id==='wg-q') S.g.qty=v; else if(id==='wg-r') S.g.reason=v;
     else if(id==='wv-r'){ if(S.vd) S.vd.reason=v; }
+    else if(id==='wb-r'){ if(S.vb) S.vb.reason=v; }
+    else if(id==='wa-t') S.arc.typed=v;
+    else if(id==='wa-q'){ S.arc.q=v; const l=$('#wal'); if(l) l.innerHTML=arcListHtml(); }
     else if(id==='wp-f'||id==='wp-g'||id==='wp-l'){ const c=id.slice(3); S.pq[c]=v; const l=$('#wpl-'+c); if(l) l.innerHTML=pickList(c); }
   };
   root.onchange=async(e)=>{
     const id=e.target.id, v=e.target.value;
     if(id==='ws') S.draftStart=v; else if(id==='wr') S.draftRate=v;
     else if(id==='wl-f'||id==='wl-t'){ S.led[id==='wl-f'?'from':'to']=v; await loadLedger(false); }
+    else if(id==='wt-f'||id==='wt-t'){ S.st[id==='wt-f'?'from':'to']=v; S.st.pv=null; S.st.excluded=new Set(); S.st.force=false; paint(); }
   };
   await load();
 }
