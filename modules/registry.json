@@ -222,6 +222,19 @@
       "go": 3
     },
     {
+      "id": "wallet",
+      "title": "محفظة الكوبونات",
+      "icon": "💰",
+      "roles": [
+        "owner"
+      ],
+      "type": "module",
+      "entry": "modules/owner/wallet.js",
+      "enabled": true,
+      "group": "النتائج",
+      "go": 3.5
+    },
+    {
       "id": "staff",
       "title": "حسابات الطاقم",
       "icon": "👥",
