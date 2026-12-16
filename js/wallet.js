@@ -1,8 +1,8 @@
-// (v9.546/v9.547) منطق محفظة الكوبونات — نقي بلا DOM/سيرفر (قابل للاختبار بـNode). 1-أ: الأرصدة + الإعدادات. 1-ب: صرف/إضافة يدوية/سجل/إلغاء (التحقق والملخصات واستعلام السجل).
+// (v9.546/v9.547/v9.548) منطق محفظة الكوبونات — نقي بلا DOM/سيرفر (قابل للاختبار بـNode). 1-أ: الأرصدة + الإعدادات. 1-ب: صرف/إضافة يدوية/سجل/إلغاء (التحقق والملخصات واستعلام السجل). 1-ج: تسوية الأسبوع + الدفعات + الأرشيف.
 // الحساب الفعلي (المكسوب/الإضافات/المصروف) بيتم على السيرفر في coupon_balances()؛ هنا تنظيف الرد + بحث/فلتر/ترتيب/مجاميع/تصدير.
 import {normName} from './auth.js';
 import {key,parse,addDays} from './dates.js';
-import {GRADES} from './coupons.js';
+import {GRADES,weekRange,validRange,rangeLabel} from './coupons.js';
 export const RATE_DEFAULT=15;      // جنيه لكل ١٠٠ كوبون (القيمة الافتراضية لو السيرفر ما رجّعش)
 export const TRIP_BLOCK=100;       // الصرف للرحلة بمضاعفات ١٠٠
 const collator=new Intl.Collator('ar');
@@ -14,7 +14,7 @@ export function parseBalances(p){
   const rows=raw.filter(r=>r&&r.key).map(r=>({
     key:String(r.key), name:String(r.name||r.key), grade:r.grade?String(r.grade):'',
     archived:!!r.archived, orphan:!!r.orphan, accts:int(r.accts), grades_n:int(r.grades_n),
-    earned:int(r.earned), added:int(r.added), redeemed:int(r.redeemed), balance:int(r.balance)
+    earned:int(r.earned), added:int(r.added), redeemed:int(r.redeemed), balance:int(r.balance), ledger_n:int(r.ledger_n)
   }));
   const rate=Number(o.rate), start=typeof o.start==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(o.start)?o.start:'';
   return {start,startSet:!!start,rate:Number.isFinite(rate)&&rate>0?rate:RATE_DEFAULT,at:o.at||null,rows};
@@ -83,7 +83,13 @@ const OP_ERRS=[
   ['would_go_negative','مينفعش تلغي الإضافة دي: المخدوم صرف منها ورصيده هيبقى سالب.'],
   ['already_voided','العملية دي ملغية قبل كده.'],
   ['not_found','العملية مش موجودة.'],
-  ['unknown_student','المخدوم مش موجود.']];
+  ['unknown_student','المخدوم مش موجود.'],
+  ['overlap','فيه تسوية غير ملغية متداخلة مع الفترة دي. لو متأكد إنك عايز تسوّي تاني، علّم «أعرف إن فيه تسوية متداخلة».'],
+  ['nothing_to_settle','مفيش حاجة تتسوّى في الفترة دي (مفيش كوبونات أو الرصيد صفر أو الكل مستبعد).'],
+  ['period_before_start','الفترة كلها قبل تاريخ بداية الرصيد أو في المستقبل، فمفيش حاجة تتسوّى.'],
+  ['bad_period','الفترة غير صحيحة (من لازم يكون قبل إلى، وأقصاها ٤٠٠ يوم).'],
+  ['not_graduate','المخدوم ده لسه له حساب نشط، والمسح للخريجين المؤرشفين (أو اللي حسابهم اتمسح) بس.'],
+  ['nothing_to_purge','مفيش سجل للمسح عند المخدوم ده.']];
 // رسالة خطأ مفهومة من رد PostgREST (status + body.code/message)
 export function errText(status,body){
   const code=(body&&body.code)||'', msg=String((body&&(body.message||body.hint))||'');
@@ -169,4 +175,56 @@ export function ledgerPath({key:k='',kind='',dir='',status='all',from='',to='',o
   if(validDate(to)) q.push('created_at=lt.'+encodeURIComponent(parse(addDays(to,1)).toISOString()));
   q.push('limit='+(Math.max(1,int(limit))+1),'offset='+Math.max(0,int(offset)));
   return '/rest/v1/coupon_ledger?'+q.join('&');
+}
+
+// ===================== 1-ج: تسوية الأسبوع + الدفعات + الأرشيف =====================
+// الفترة: prev (الأسبوع اللي فات أحد→سبت، الافتراضي) | cur (الأسبوع الحالي) | custom (من/إلى). بترجّع [من,إلى] أو null لو التاريخ غلط
+export function periodFor(mode,todayKey,from='',to=''){
+  if(mode==='cur') return weekRange(todayKey,'cur');
+  if(mode==='custom') return validRange(from,to)?[from,to]:null;
+  return weekRange(todayKey,'prev');
+}
+export const validPeriod=(from,to)=>validRange(from,to)&&Math.round((parse(to)-parse(from))/864e5)<=400;
+// رد preview_settlement → بيانات نضيفة. أي صف بدون مفتاح يتشال.
+export function parsePreview(j){
+  const o=j&&typeof j==='object'?j:{};
+  const rows=(Array.isArray(o.rows)?o.rows:[]).filter(r=>r&&r.key).map(r=>({
+    key:String(r.key), name:String(r.name||r.key), grade:r.grade?String(r.grade):'', archived:!!r.archived,
+    count:int(r.count), balance:int(r.balance), qty:int(r.qty), capped:!!r.capped
+  }));
+  const overlaps=(Array.isArray(o.overlaps)?o.overlaps:[]).filter(b=>b&&b.batch_id).map(b=>({
+    batch_id:String(b.batch_id), from:b.from||'', to:b.to||'', students:int(b.students), total:int(b.total), created_at:b.created_at||null}));
+  return {from:o.from||'',to:o.to||'',clamped:!!o.clamped,start:o.start||'',rows,overlaps};
+}
+// المحدّدين للتسوية: كمية > صفر ومش مستبعدين (excluded = Set من المفاتيح)
+export const selectedRows=(rows,excluded)=>(rows||[]).filter(r=>r.qty>0&&!(excluded&&excluded.has(r.key)));
+export function previewTotals(rows,excluded){
+  const sel=selectedRows(rows,excluded);
+  return {students:sel.length,total:sel.reduce((a,r)=>a+r.qty,0),capped:sel.filter(r=>r.capped).length,zero:(rows||[]).filter(r=>r.qty<=0).length,all:(rows||[]).length};
+}
+export const settleSummary=({from,to,students,total})=>`تسوية ${students} مخدوم، إجمالي ${total} كوبون، الفترة ${rangeLabel(from,to)}`;
+// دفعات التسوية (coupon_batches)
+export function parseBatches(j){
+  return (Array.isArray(j)?j:[]).filter(b=>b&&b.batch_id).map(b=>({
+    batch_id:String(b.batch_id), kind:String(b.kind||'paper'), from:b.from||'', to:b.to||'', created_at:b.created_at||null,
+    students:int(b.students), total:int(b.total), active_students:int(b.active_students), active_total:int(b.active_total)}));
+}
+export const batchStatus=(b)=>b.active_students===0?'voided':b.active_students<b.students?'partial':'active';
+
+// الأرشيف: الخريجين (كل حساباتهم مؤرشفة) + اللي حسابهم اتمسح وفضل له سجل
+export function archiveRows(rows,q=''){
+  const nq=normName(q||'');
+  return (rows||[]).filter(r=>(r.archived||r.orphan)&&(!nq||normName(r.name).includes(nq))).sort((a,b)=>collator.compare(a.name,b.name));
+}
+export const canPurge=(r)=>!!r&&(r.archived||r.orphan)&&r.ledger_n>0;
+// تأكيد المسح بكتابة الاسم (بيتجاهل الهمزات والمسافات الزايدة)
+export const purgeNameOk=(typed,name)=>{ const a=normName(typed||''); return !!a&&a===normName(name||''); };
+const dt=(t)=>{ if(!t) return ''; const d=new Date(t); return Number.isNaN(d.getTime())?'':`${key(d)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
+// ملف Excel لخريج واحد: ملخص + كل عملياته (بما فيها الملغية)
+export function archiveSheet(r,ledger){
+  const out=[[`محفظة كوبونات — ${r.name}`],[]];
+  out.push(['الاسم',r.name],['الصف',r.grade||'—'],['الحالة',r.orphan?'حسابه اتمسح':'خريج'],['المكسوب',r.earned],['المضاف',r.added],['المصروف',r.redeemed],['الرصيد',r.balance],[]);
+  const head=out.length; out.push(['التاريخ','النوع','الاتجاه','الكمية','القيمة (جنيه)','السبب/الملاحظة','الحالة','سبب الإلغاء','دفعة']);
+  for(const e of ledger||[]) out.push([dt(e.created_at),kindLabel(e.kind),e.direction==='in'?'إضافة':'صرف',e.qty,e.value_egp==null?'':e.value_egp,e.reason||'',e.voided_at?'ملغية '+dt(e.voided_at):'فعّالة',e.void_reason||'',e.batch_id?'نعم':'']);
+  return {rows:out,styles:{title:[0],head:[head]}};
 }
