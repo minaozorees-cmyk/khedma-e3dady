@@ -47,7 +47,7 @@ export function bookStats(books,attempts){
 export function allBooksHtml(stats,open,esc=(x)=>x){
   if(!stats.length) return '';
   return '<button type="button" class="me-pill" data-t3all aria-expanded="'+!!open+'">كل أسفاري '+(open?'▴':'▾')+'</button>'+
-    (open?'<ul class="t3-all">'+stats.map((s)=>'<li><b>'+esc(s.title)+'</b><span>'+s.done+'/'+s.n+' · '+s.pc+'%</span><span dir="ltr">'+s.sc+'/'+s.tt+'</span></li>').join('')+'</ul>':'');
+    (open?'<ul class="t3-all">'+stats.map((s)=>'<li><b>'+esc(s.title)+'</b><span>📖 حليت '+s.done+' من '+s.n+' إصحاح ('+s.pc+'%)</span><span>⭐ درجتك '+s.sc+' من '+s.tt+'</span></li>').join('')+'</ul>':'');
 }
 
 // (v9.546.1) الكارت لما مفيش سفر جاري: آخر سفر + الميعاد الجاي (next = نص جاهز أو '')
@@ -57,7 +57,7 @@ export function idleHtml({last,next='',esc=(x)=>x}){
   const full=last.done>=last.n;
   return '<div class="me-pr"><div class="me-circ" style="--p:'+last.pc+'"><b>'+last.pc+'%</b></div><span>'+
     (full?'🏆 أكملت سفر':'📖 آخر سفر')+'<br>'+esc(last.title)+'</span></div>'+
-    '<div class="t3-deg">درجتك الإجمالية: <b dir="ltr">'+last.sc+' / '+last.tt+'</b></div>'+soon;
+    '<div class="t3-deg">درجتك الإجمالية: <b>'+last.sc+' من '+last.tt+'</b></div>'+soon;
 }
 
 const medal=['👑','🥈','🥉'], rankAr=['الأول','الثاني','الثالث'];
