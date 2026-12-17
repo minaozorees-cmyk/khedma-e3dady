@@ -29,4 +29,5 @@
 // v9.548: محفظة الكوبونات (المالك) — المرحلة 1-ج: «🧹 تسوية الأسبوع» (معاينة ← تأكيد ← تنفيذ كل المخدومين تحت دفعة واحدة، مقفولة لحد coupon_start، الفترة بتتقص عنده)، «📦 الدفعات» في السجل (إلغاء دفعة كاملة)، «🗄️ الأرشيف» (تصدير Excel ثم مسح الخريج بتأكيد الاسم)؛ دوال preview_settlement/settle_period/void_batch/coupon_batches/purge_graduate_wallet في supabase/coupon_wallet.sql (اشغّله من جديد) + js/wallet.js + modules/owner/wallet.js
 // v9.548.1: «تقدمي في الأسفار» بيفضل ظاهر بعد ما المخدوم يخلّص السفر (آخر سفر + الميعاد الجاي + «كل أسفاري»)، تحديث مواعيد الفتح/القفل من «حسابي»، ورسالة فشل التحميل (modules/me/top3.js + js/top3-logic.js + modules/me/index.js + css/me.css)
 // v9.548.2: «كل أسفاري» بعناوين واضحة للأرقام (js/top3-logic.js + css/me.css)
-export const APP_VERSION='v9.548.2';
+// v9.549: محفظة الكوبونات — المرحلة 2: «رصيد كوبوناتي» في «حسابي» بمفتاح ظهور للمالك (الافتراضي مخفي) (modules/me/wallet.js + js/sync.js couponFetch + supabase/coupon_wallet.sql، اشغّله من جديد)
+export const APP_VERSION='v9.549';

@@ -17,7 +17,7 @@ export function parseBalances(p){
     earned:int(r.earned), added:int(r.added), redeemed:int(r.redeemed), balance:int(r.balance), ledger_n:int(r.ledger_n)
   }));
   const rate=Number(o.rate), start=typeof o.start==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(o.start)?o.start:'';
-  return {start,startSet:!!start,rate:Number.isFinite(rate)&&rate>0?rate:RATE_DEFAULT,at:o.at||null,rows};
+  return {start,startSet:!!start,visible:o.visible===true,rate:Number.isFinite(rate)&&rate>0?rate:RATE_DEFAULT,at:o.at||null,rows};
 }
 
 // تنبيهات المراجعة لصف واحد (نصوص قصيرة للعرض)

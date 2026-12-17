@@ -367,6 +367,14 @@ export async function inboxFetch(profileId){
     return r.ok?await r.json():null;
   }catch(e){ return null; }
 }
+// ===== (v9.549) رصيد كوبونات المخدوم: RPC my_coupon_balance لملفه فقط. يرجع الرد، أو false (الدالة لسه ما اتشغّلتش: 404)، أو null (أوفلاين/فشل) =====
+export async function couponFetch(profileId){
+  if(!enabled()||offline()) return null;
+  try{ try{ await ensureClaim(); }catch(e){}
+    const r=await api('/rest/v1/rpc/my_coupon_balance',{method:'POST',body:{p_profile:profileId}});
+    return r.ok?await r.json():r.status===404?false:null;
+  }catch(e){ return null; }
+}
 // ===== (v9.523) الثلاثة الأوائل لكل سفر جاري (حسابي): RPC top3_for_books. يرجع {bookId:[{pos,name,grade,score,total,done}]} أو null (أوفلاين/فشل مؤقت) أو false (الدالة مش موجودة: 404) =====
 // السيرفر بيرجّع أول ٣ بس وبدون وقت الحل. أي فشل = null والمستدعي يكمّل بالكاش.
 // (v9.544) بقت بتاخد الصف: الثلاثة الأوائل من نفس صف المخدوم بس (RPC top3_for_books_grade)
