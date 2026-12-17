@@ -1648,3 +1648,17 @@ body:has(.gate.me) #bbar a.bb-main.on {
     inset-inline-start: 74px;
   }
 }
+
+/* (v9.549) رصيد كوبوناتي */
+.me-grp[hidden] { display: none; }
+.g-coupons { --gc: #8B5CF6; }
+button.qk.q-gf { cursor: pointer; }
+.cp-bal { text-align: center; color: #FFE082; font-weight: 800; }
+.cp-bal b { font-size: 2.2rem; }
+.cp-sum { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-size: 0.82rem; }
+.cp-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.cp-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 6px; border-radius: 12px; border: 1px solid var(--line); background: rgba(8, 16, 40, 0.65); color: #fff; }
+.cp-list small { display: block; opacity: 0.8; font-size: 0.72rem; }
+.cp-list bdi { font-weight: 800; font-size: 1rem; }
+.cp-list .in { color: #6EE7B7; }
+.cp-list .out { color: #FFB4A8; }
