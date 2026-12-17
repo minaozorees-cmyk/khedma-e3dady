@@ -978,8 +978,9 @@ body:has(.gate.me) :is(header, .topbar, #votd, #stars-canvas) {
 }
 .t3-all li {
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  gap: 2px;
+  text-align: start;
   padding: 7px 10px;
   margin-top: 5px;
   border-radius: 12px;
@@ -989,8 +990,7 @@ body:has(.gate.me) :is(header, .topbar, #votd, #stars-canvas) {
   color: #fff;
 }
 .t3-all li b {
-  flex: 1;
-  text-align: start;
+  color: #FFE082;
 }
 .me-box .t3-prog > :not(.t3-h, .t3-grid) {
   display: none;
