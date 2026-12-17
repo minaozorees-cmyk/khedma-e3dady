@@ -14,19 +14,32 @@ const KEY='top3';
 
 const readCache=async()=>{ try{ const c=await db.get(KEY); return c&&typeof c==='object'&&c.rows&&typeof c.rows==='object'?c:{at:0,rows:{}}; }catch(e){ return {at:0,rows:{}}; } };
 
-export async function mountTop3(box,{profile,books,attempts,pbox}){
+const FAIL_HTML='<h3>📊 تقدمي في الأسفار</h3><p class="hint">تعذّر تحميل التقدم. افتح التطبيق وانت متصل بالنت.</p><button type="button" class="me-pill" data-go="books">افتح المسابقة</button>';
+const WAIT_MS=4000;   // أقصى انتظار لتحديث المواعيد قبل ما نكمل
+
+export async function mountTop3(box,{profile,books,attempts,pbox,failed=false}){
   if(!box||!profile) return;
   const hide=()=>{ box.innerHTML=''; box.style.display='none'; };
+  if(failed){ if(pbox) pbox.innerHTML=FAIL_HTML; return hide(); }
   try{
     AC.setSolved(attempts);
-    const cur=T.currentBooks(books,AC,LG,AC.now());
-    if(!cur.length) return hide();
+    let cur=T.currentBooks(books,AC,LG,AC.now());
+    const stats=T.bookStats(books,attempts);
+    let allOpen=false;
     const meKey=T.keyOf(profile.name,profile.grade);
     const gk=T.norm(profile.grade), rk=(b)=>b.id+'|'+gk;
     let sel=0, cache=await readCache(), live=null;   // live = آخر رد من السيرفر في الجلسة دي (null = لسه/تعذّر)
     const rowsFor=(b)=>live&&Array.isArray(live[rk(b)])?live[rk(b)]:(Array.isArray(cache.rows[rk(b)])?cache.rows[rk(b)]:null);
     let open=false, genders=await G.cached();
+    const paintIdle=()=>{
+      hide();
+      if(!pbox) return;
+      const nx=LG.bannerLines(T.adapt(books,AC),AC.now())[0];
+      pbox.classList.toggle('open',allOpen);
+      pbox.innerHTML='<h3>📊 تقدمي في الأسفار</h3>'+T.idleHtml({last:stats[0],next:nx?LG.bannerText(nx,AC.now()):'',esc})+T.allBooksHtml(stats,allOpen,esc);
+    };
     const paint=()=>{
+      if(!cur.length) return paintIdle();
       const b=cur[sel]||cur[0], rows=rowsFor(b);
       const items={};   // أول محاولة لكل إصحاح من نتايج الجهاز (نفس مصدر «تقدم الامتحانات»)
       const book=books.find((x)=>x.id===b.id);
@@ -48,12 +61,19 @@ export async function mountTop3(box,{profile,books,attempts,pbox}){
         pbox.classList.toggle('open',open);
         pbox.innerHTML='<h3>📊 تقدمي في الأسفار</h3><div class="me-pr"><div class="me-circ" style="--p:'+pc+'"><b>'+pc+'%</b></div><span>في<br>'+esc(b.title)+'</span></div>'+
           '<button type="button" class="me-pill" data-t3tg aria-expanded="'+open+'">'+(open?'إخفاء التفاصيل ▴':'تفاصيل التقدم ▾')+'</button>'+
-          (open?'<div class="t3-prog">'+T.progressHtml({name:profile.name,title:b.title,n,items,rank:-1,esc})+'</div>':'');
+          (open?'<div class="t3-prog">'+T.progressHtml({name:profile.name,title:b.title,n,items,rank:-1,esc})+'</div>':'')+
+          T.allBooksHtml(stats,allOpen,esc);
       }
     };
     box.onclick=(e)=>{ const c=e.target.closest&&e.target.closest('[data-t3b]'); if(!c) return; const i=Number(c.dataset.t3b); if(Number.isInteger(i)&&i>=0&&i<cur.length&&i!==sel){ sel=i; paint(); } };
-    if(pbox) pbox.onclick=(e)=>{ if(e.target.closest('[data-t3tg]')){ e.stopPropagation(); open=!open; paint(); } };
+    if(pbox) pbox.onclick=(e)=>{ if(e.target.closest('[data-t3tg]')){ e.stopPropagation(); open=!open; paint(); } else if(e.target.closest('[data-t3all]')){ e.stopPropagation(); allOpen=!allOpen; paint(); } };
     paint();
+    // (v9.546.1) أحدث مواعيد الفتح/القفل من السيرفر، وبعدها نعيد الحساب والرسم (أوفلاين: يفضل الكاش)
+    let timer;
+    const fresher=AC.refresh().then((ok)=>{ if(ok&&box.isConnected!==false){ cur=T.currentBooks(books,AC,LG,AC.now()); paint(); } }).catch(()=>{});
+    await Promise.race([fresher,new Promise((r)=>{ timer=setTimeout(r,WAIT_MS); })]);
+    clearTimeout(timer);
+    if(!cur.length) return;
     const loadG=async()=>{ const g=await G.fetchGenders(cur.map((b)=>b.id),T.keyOf,profile.grade); if(g&&box.isConnected!==false){ genders=g; paint(); } };
     // تحديث من السيرفر في الخلفية (مرة واحدة لكل فتح للصفحة). الفشل بيسيب الكاش زي ما هو.
     if(typeof SY.top3Fetch==='function'){
@@ -69,5 +89,5 @@ export async function mountTop3(box,{profile,books,attempts,pbox}){
       }
       if(fresh!==false) await loadG();   // بعد top3Fetch عشان التوكن يكون متجدد
     }
-  }catch(e){ hide(); }
+  }catch(e){ hide(); if(pbox) pbox.innerHTML=FAIL_HTML; }
 }

@@ -33,7 +33,7 @@ export async function mount(el){
   const p=await A.activeProfile();
   if(!p){ el.innerHTML='<div class="ph">غير مسجّل.</div>'; return; }
   const [st,lb,last,ag,lit,attempts,session,bookData] = await Promise.all([
-    db.get('settings').catch(()=>null),db.get('lastBackup').catch(()=>null),LIB.getLast().catch(()=>null),db.get('agpeya').catch(()=>null),db.get('liturgy').catch(()=>null),R.all().catch(()=>[]),EX.load().catch(()=>null),loadAll().catch(()=>({books:[]}))
+    db.get('settings').catch(()=>null),db.get('lastBackup').catch(()=>null),LIB.getLast().catch(()=>null),db.get('agpeya').catch(()=>null),db.get('liturgy').catch(()=>null),R.all().catch(()=>[]),EX.load().catch(()=>null),loadAll().catch(()=>null)
   ]);
   const hasPin=ACC.hasPin(p.id);
   const settings=st||{}, useImg=settings.meImg!==false;   // (v9.531) «عرض الأيقونات المجسّمة»
@@ -93,7 +93,7 @@ export async function mount(el){
         <button type="button" class="svc s-li" data-go="liturgy">${ic('church','⛪','ic')}<b>القداسات</b><small>${ar(litCount)} سجل</small></button>
         <button type="button" class="svc s-cf" data-go="confession"><span class="ic">📅</span><b>الاعتراف</b><small>موعدك وسجلّك</small></button>
       </div></section>
-      <section class="me-box" id="t3pg"><h3>${ic('chart','📊','ti')} تقدمي في الأسفار</h3><p class="hint">مفيش سفر جاري دلوقتي.</p><button type="button" class="me-pill" data-go="books">افتح المسابقة</button></section>
+      <section class="me-box" id="t3pg"><h3>${ic('chart','📊','ti')} تقدمي في الأسفار</h3><p class="hint">جارٍ تحميل التقدم…</p></section>
     </div>
     <div class="me-sec">خدماتي السريعة</div>
     <div class="me-qk">
@@ -138,7 +138,7 @@ export async function mount(el){
   if(el._meUn) removeEventListener('lawha:unread',el._meUn);
   el._meUn=(e)=>{ const b=el.querySelector('.me-bdg'); if(!b) return; const n=bell(Number(e.detail)||0); b.textContent=ar(n); b.hidden=!n; };
   addEventListener('lawha:unread',el._meUn);
-  mountTop3($('#t3box'),{profile:p,books,attempts,pbox:$('#t3pg')}).catch(()=>{});   // (v9.523) في الخلفية؛ أي فشل يخفي الكروت بس
+  mountTop3($('#t3box'),{profile:p,books,attempts,pbox:$('#t3pg'),failed:!bookData||(!books.length&&!!(bookData.problems&&bookData.problems.length||attempts.length))}).catch(()=>{});   // (v9.523) في الخلفية؛ أي فشل يخفي الكروت بس
   el.onclick=(e)=>{ const o=e.target.closest('[data-open]'); if(o){ const g=$('#g-'+o.dataset.open); if(g){ g.open=true; OPEN[o.dataset.open]=true; g.scrollIntoView({behavior:'smooth',block:'start'}); } return; } const t=e.target.closest('[data-go]'); if(t) location.hash='#/'+t.dataset.go; };   // (v9.529) data-open يفتح مجموعة بدون تغيير الـhash
   const doExport=(share)=>async()=>{ try{ await B.exportFile(share); msg('تم حفظ النسخة ✅'); }catch(e){ if(e&&e.name!=='AbortError') msg('تعذّر حفظ الملف'); } };
   $('#bx').onclick=doExport(false); const bs=$('#bs'); if(bs) bs.onclick=doExport(true);
