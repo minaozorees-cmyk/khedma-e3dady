@@ -177,6 +177,10 @@ export async function mount(el,{role}={}){
       <div class="hint">كل ١٠٠ كوبون = <b>${n(d.rate)}</b> جنيه (الحالي).</div>
       <div class="fld"><label for="wr">جنيه لكل ١٠٠ كوبون</label><input id="wr" type="number" min="1" max="10000" step="any" inputmode="decimal" value="${esc(S.draftRate??d.rate)}"></div>
       <button class="btn" data-a="saverate">💾 حفظ المعدل</button></div>
+      <div class="card2"><b>👀 ظهور الرصيد للمخدومين</b>
+      <div class="hint">الحالة: <b>${d.visible?'ظاهر ✅':'مخفي 🔒'}</b>. لما يظهر، كل مخدوم يشوف في «حسابي» رصيده وآخر ٣٠ عملية بس، من غير الأسباب والملاحظات.</div>
+      ${d.visible?'<button class="btn sec" data-a="visoff">🙈 إخفاء الرصيد</button>':d.startSet?'<button class="btn" data-a="visask">👀 إظهار الرصيد للمخدومين</button>':'<div class="warn">🔒 حدّد تاريخ بداية الرصيد الأول.</div>'}
+      ${cf&&cf.type==='vis'?'<div class="warn">⚠️ كل المخدومين هيشوفوا أرصدتهم. تأكيد؟<div style="display:flex;gap:8px;margin-top:6px"><button class="btn" data-a="visok">أيوه، أظهره</button><button class="btn sec" data-a="cancelconfirm">إلغاء</button></div></div>':''}</div>
       ${msgBox()}`;
   }
 
@@ -412,6 +416,9 @@ export async function mount(el,{role}={}){
       await save('set_coupon_start',{p_date:v,p_confirm:false},'✅ اتحفظ تاريخ البداية'); return;
     }
     if(a==='confirmstart'){ const v=S.confirm&&S.confirm.value; if(v) await save('set_coupon_start',{p_date:v,p_confirm:true},'✅ اتغيّر تاريخ البداية'); return; }
+    if(a==='visask'){ if(!S.data.startSet) return; S.confirm={type:'vis'}; S.msg=''; paint(); return; }
+    if(a==='visok'){ if(S.confirm&&S.confirm.type==='vis') await save('set_coupon_student_visible',{p_visible:true},'✅ الرصيد بقى ظاهر للمخدومين'); return; }
+    if(a==='visoff'){ await save('set_coupon_student_visible',{p_visible:false},'✅ الرصيد اتخفى'); return; }
     if(a==='cancelconfirm'){ S.confirm=null; paint(); return; }
     if(a==='saverate'){
       const v=S.draftRate??S.data.rate;
