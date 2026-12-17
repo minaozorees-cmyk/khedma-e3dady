@@ -27,4 +27,5 @@
 // v9.546: محفظة الكوبونات (المالك) — المرحلة 1-أ: coupon_ledger + coupon_balances + إعدادات (تاريخ البداية/معدل الرحلة) + شاشة «الأرصدة» (js/wallet.js + modules/owner/wallet.js + supabase/coupon_wallet.sql)
 // v9.547: محفظة الكوبونات (المالك) — المرحلة 1-ب: صرف (هدية/رحلة بمضاعفات ١٠٠) + إضافة يدوية (بسبب إجباري) + السجل (فلاتر) + إلغاء العمليات؛ دوال redeem_coupons/add_coupons/void_ledger_entry في supabase/coupon_wallet.sql (اشغّله من جديد) + js/wallet.js + modules/owner/wallet.js
 // v9.548: محفظة الكوبونات (المالك) — المرحلة 1-ج: «🧹 تسوية الأسبوع» (معاينة ← تأكيد ← تنفيذ كل المخدومين تحت دفعة واحدة، مقفولة لحد coupon_start، الفترة بتتقص عنده)، «📦 الدفعات» في السجل (إلغاء دفعة كاملة)، «🗄️ الأرشيف» (تصدير Excel ثم مسح الخريج بتأكيد الاسم)؛ دوال preview_settlement/settle_period/void_batch/coupon_batches/purge_graduate_wallet في supabase/coupon_wallet.sql (اشغّله من جديد) + js/wallet.js + modules/owner/wallet.js
-export const APP_VERSION='v9.548';
+// v9.548.1: «تقدمي في الأسفار» بيفضل ظاهر بعد ما المخدوم يخلّص السفر (آخر سفر + الميعاد الجاي + «كل أسفاري»)، تحديث مواعيد الفتح/القفل من «حسابي»، ورسالة فشل التحميل (modules/me/top3.js + js/top3-logic.js + modules/me/index.js + css/me.css)
+export const APP_VERSION='v9.548.1';

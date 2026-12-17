@@ -8,15 +8,56 @@ export const keyOf=(name,grade)=>norm(name)+'|'+norm(grade);
 // الأسفار «الجارية» = نفس قاعدة قسم «الأسفار الجارية» في المسابقة: ظاهر للمخدوم (visibleBooks) ومش منتهي (bookEnded).
 // books = ملفات الأسفار ({id,title,chapters:[{chapterNum}]})، AC = js/access.js، LG = js/chmap-logic.js، now = AC.now()
 export function currentBooks(books,AC,LG,now){
-  const ab=(Array.isArray(books)?books:[]).filter((b)=>b&&Array.isArray(b.chapters)&&b.chapters.length).map((b)=>({
-    id:b.id,title:b.title,
-    chapters:b.chapters.map((c)=>({num:c.chapterNum,lock:AC.lock(b.id,c.chapterNum),solved:AC.isSolved(b.id,c.chapterNum),closes:null}))
-  }));
+  const ab=adapt(books,AC);
   const vis=new Set(LG.visibleBooks(ab,now).map((x)=>x.id));
   return ab.filter((b)=>vis.has(b.id)&&!LG.bookEnded(b)).map((b)=>({
     id:b.id,title:b.title,n:b.chapters.length,
     opened:b.chapters.filter((c)=>LG.chKind(c)!=='locked').length   // اللي اتفتح لحد دلوقتي (مفتوح/محلول/انتهى): مقام «ملتزم»
   }));
+}
+
+// (v9.546.1) السفر بشكل LG (قفل/محلول) من ملف السفر
+export function adapt(books,AC){
+  return (Array.isArray(books)?books:[]).filter((b)=>b&&Array.isArray(b.chapters)&&b.chapters.length).map((b)=>({
+    id:b.id,title:b.title,
+    chapters:b.chapters.map((c)=>({num:c.chapterNum,lock:AC.lock(b.id,c.chapterNum),solved:AC.isSolved(b.id,c.chapterNum),closes:null}))
+  }));
+}
+
+// (v9.546.1) «كل أسفاري»: كل سفر فيه محاولة (أول محاولة لكل إصحاح)، الأحدث حلاً الأول
+export function bookStats(books,attempts){
+  const out=[];
+  for(const b of Array.isArray(books)?books:[]){
+    if(!b||!Array.isArray(b.chapters)||!b.chapters.length) continue;
+    const nums=new Set(b.chapters.map((c)=>c.chapterNum)), first={};
+    let lastAt=0;
+    for(const a of Array.isArray(attempts)?attempts:[]){
+      if(!a||a.bookId!==b.id||!nums.has(a.chapterNum)) continue;
+      const p=first[a.chapterNum]; if(!p||a.at<p.at) first[a.chapterNum]=a;
+      if(a.at>lastAt) lastAt=a.at;
+    }
+    const xs=Object.values(first); if(!xs.length) continue;
+    const n=nums.size, done=xs.length;
+    out.push({id:b.id,title:b.title,n,done,pc:Math.min(100,Math.round(done*100/n)),
+      sc:xs.reduce((t,a)=>t+a.score,0),tt:xs.reduce((t,a)=>t+a.total,0),lastAt});
+  }
+  return out.sort((x,y)=>y.lastAt-x.lastAt);
+}
+
+export function allBooksHtml(stats,open,esc=(x)=>x){
+  if(!stats.length) return '';
+  return '<button type="button" class="me-pill" data-t3all aria-expanded="'+!!open+'">كل أسفاري '+(open?'▴':'▾')+'</button>'+
+    (open?'<ul class="t3-all">'+stats.map((s)=>'<li><b>'+esc(s.title)+'</b><span>'+s.done+'/'+s.n+' · '+s.pc+'%</span><span dir="ltr">'+s.sc+'/'+s.tt+'</span></li>').join('')+'</ul>':'');
+}
+
+// (v9.546.1) الكارت لما مفيش سفر جاري: آخر سفر + الميعاد الجاي (next = نص جاهز أو '')
+export function idleHtml({last,next='',esc=(x)=>x}){
+  const soon='<p class="hint">'+(next?esc(next):'استنى السفر الجاي ✨')+'</p>';
+  if(!last) return '<p class="hint">مفيش سفر جاري دلوقتي.</p>'+(next?soon:'')+'<button type="button" class="me-pill" data-go="books">افتح المسابقة</button>';
+  const full=last.done>=last.n;
+  return '<div class="me-pr"><div class="me-circ" style="--p:'+last.pc+'"><b>'+last.pc+'%</b></div><span>'+
+    (full?'🏆 أكملت سفر':'📖 آخر سفر')+'<br>'+esc(last.title)+'</span></div>'+
+    '<div class="t3-deg">درجتك الإجمالية: <b dir="ltr">'+last.sc+' / '+last.tt+'</b></div>'+soon;
 }
 
 const medal=['👑','🥈','🥉'], rankAr=['الأول','الثاني','الثالث'];
