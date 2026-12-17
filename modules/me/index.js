@@ -16,6 +16,7 @@ import * as PUSH from '../../js/push.js';
 import {esc} from '../../js/consts.js';
 import {APP_VERSION} from '../../js/version.js';   // (v9.497)
 import {mountTop3} from './top3.js';   // (v9.523) الثلاثة الأوائل + تقدمي
+import {mountCoupons} from './wallet.js';   // (v9.549) رصيد الكوبونات
 
 const ar=(v)=>D.n(v);
 const OPEN={};   // (v9.529) حالة طيّ المجموعات خارج الـDOM
@@ -100,10 +101,11 @@ export async function mount(el){
       <button type="button" class="qk q-in" data-open="data">${ic('info','ℹ️','ic')}<b>معلوماتي الشخصية</b></button>
       <button type="button" class="qk q-us" data-open="data">${ic('user','👤','ic')}<b>تغيير الحساب أو إزالته</b></button>
       <button type="button" class="qk q-bl" data-open="remind">${ic('bell-green','🔔','ic')}<b>التنبيهات والإشعارات</b></button>
-      <div class="qk q-gf" aria-disabled="true">${ic('gift','🎁','ic')}<b>مكافآت وهدايا</b><small>قريباً</small></div>
+      <div id="cpslot" style="display:contents"><div class="qk q-gf" aria-disabled="true">${ic('gift','🎁','ic')}<b>مكافآت وهدايا</b><small>قريباً</small></div></div>
     </div>
     ${ach?`<div class="me-sec">إنجازاتي</div><div class="me-ach">${['organized','steady'].map(id=>ach.badges.find(x=>x.id===id)).filter(Boolean).map(x=>`<div class="ab ab-${x.id}${x.unlocked?' on':''}">${ic(x.id==='organized'?'star':'book-journey',x.icon,'ic')}<b>${esc(x.name)}</b><small>${x.unlocked?'✅ اتحقق':ar(x.progress)+'/'+ar(x.goal)}</small></div>`).join('')}<button type="button" class="ab ab-all" data-open="ach">${ic('trophy','🏆','ic')}<b>عرض جميع الإنجازات</b></button></div>`:''}
     ${ach?grp('ach',false,ic('trophy','🏆','ti')+' كل الإنجازات','',achBody):''}
+    <details class="me-grp g-coupons" id="g-coupons" data-g="coupons"${isOpen('coupons',false)?' open':''} hidden><summary><span class="t">🎁 رصيد كوبوناتي</span></summary><div class="bd" id="cpbody"></div></details>
     ${grp('data',false,'👤 بياناتي وحساباتي','',`<div class="k">الاسم</div><div>${esc(p.name)}</div>
       <div class="k">الصف</div><div>${esc(p.grade)}</div><div class="k">كود الاسترجاع</div><div class="code" style="font-size:1.6rem">${esc(p.code)}</div>
       <div class="k" style="margin-top:14px">👥 الحسابات على هذا الجهاز</div>
@@ -139,6 +141,7 @@ export async function mount(el){
   el._meUn=(e)=>{ const b=el.querySelector('.me-bdg'); if(!b) return; const n=bell(Number(e.detail)||0); b.textContent=ar(n); b.hidden=!n; };
   addEventListener('lawha:unread',el._meUn);
   mountTop3($('#t3box'),{profile:p,books,attempts,pbox:$('#t3pg'),failed:!bookData||(!books.length&&!!(bookData.problems&&bookData.problems.length||attempts.length))}).catch(()=>{});   // (v9.523) في الخلفية؛ أي فشل يخفي الكروت بس
+  mountCoupons({profile:p,slot:$('#cpslot'),group:$('#g-coupons'),body:$('#cpbody'),icon:ic('gift','🎁','ic')}).catch(()=>{});   // (v9.549) في الخلفية
   el.onclick=(e)=>{ const o=e.target.closest('[data-open]'); if(o){ const g=$('#g-'+o.dataset.open); if(g){ g.open=true; OPEN[o.dataset.open]=true; g.scrollIntoView({behavior:'smooth',block:'start'}); } return; } const t=e.target.closest('[data-go]'); if(t) location.hash='#/'+t.dataset.go; };   // (v9.529) data-open يفتح مجموعة بدون تغيير الـhash
   const doExport=(share)=>async()=>{ try{ await B.exportFile(share); msg('تم حفظ النسخة ✅'); }catch(e){ if(e&&e.name!=='AbortError') msg('تعذّر حفظ الملف'); } };
   $('#bx').onclick=doExport(false); const bs=$('#bs'); if(bs) bs.onclick=doExport(true);
