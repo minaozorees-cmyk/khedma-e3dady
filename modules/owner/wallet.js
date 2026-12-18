@@ -296,7 +296,7 @@ export async function mount(el,{role}={}){
     else if(!d) body=`<div class="err">${esc(S.err||'تعذّر تحميل الأرصدة.')}</div>`;
     else body=S.tab==='set'?setTab():S.tab==='stl'?stlTab():S.tab==='arc'?arcTab():S.tab==='led'?ledTab():genTab();
     root.innerHTML=`<div class="card2"><b>💰 محفظة الكوبونات</b>
-      <div class="hint">رصيد كل مخدوم = المكسوب (كوبون لكل إصحاح أول محاولة) + المضاف − المصروف. المخدوم = نفس الاسم بغض النظر عن الصف أو عدد الحسابات.</div>
+      <div class="hint">رصيد كل مخدوم = المكسوب (١٠ كوبونات لكل إصحاح أول محاولة) + المضاف − المصروف. المخدوم = نفس الاسم بغض النظر عن الصف أو عدد الحسابات.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${TABS.map(tb).join('')}<button class="btn sec" style="${SB}" data-a="refresh"${S.busy?' disabled':''}>🔄 تحديث</button></div>
       ${d&&S.err?`<div class="err">${esc(S.err)}</div>`:''}${d?`<div class="hint">آخر تحديث للأرصدة: ${esc(stamp(d.at))}</div>`:''}</div>${body}`;
   }
