@@ -37,7 +37,7 @@ export function cardHtml(s){
 export function bodyHtml(s,staleAt=0){
   const old=staleAt?'<div class="warn">📴 دي آخر نسخة محفوظة ('+esc(day(staleAt))+').</div>':'';
   if(s.review==='duplicate') return old+cardHtml(s);
-  const help='<p class="hint">بتكسب كوبون عن كل إصحاح بتحله أول مرة.<br>وبتبدّل الكوبونات بهدايا في المعرض أو خصم على الرحلة.</p>';
+  const help='<p class="hint">بتكسب ١٠ كوبونات عن كل إصحاح بتحله أول مرة.<br>وبتبدّل الكوبونات بهدايا في المعرض أو خصم على الرحلة.</p>';
   const list=s.rows.length?'<ul class="cp-list">'+s.rows.map(rowHtml).join('')+'</ul>':'<p class="hint">مفيش عمليات لسه.</p>';
   return old+cardHtml(s)+help+list;
 }
