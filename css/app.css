@@ -917,3 +917,39 @@ body.stu-map .cm .cm-map-card{min-height:0}
 #bbar a.on{color:#F2D98C;background:linear-gradient(180deg,rgba(232,196,104,.28),rgba(232,196,104,.08));box-shadow:inset 0 0 0 1px rgba(232,196,104,.7),0 0 14px rgba(232,196,104,.5)}
 [data-theme=light] #bbar a.on{color:var(--gold-dim)}
 body:has(.gate.me) #bbar a.on{color:#F2D98C}
+
+/* (v9.549.1) محفظة المالك: كروت «عام» */
+.wg-grid{display:grid;gap:10px;align-items:start;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));margin-bottom:14px}
+.wg-card{background:var(--bg-2);border:1px solid var(--line);border-inline-start:4px solid var(--gold);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);overflow:hidden}
+.wg-head{display:flex;align-items:center;gap:10px;width:100%;min-height:72px;padding:12px 14px;background:none;border:0;color:var(--ink);font-family:'Cairo',sans-serif;text-align:start;cursor:pointer}
+.wg-head i{font-style:normal;font-size:.7rem;color:var(--ink-2)}
+.wg-av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--bg-3);border:2px solid var(--gold);color:var(--gold-2);font-weight:800;font-size:1.15rem}
+.wg-who{flex:1;min-width:0}
+.wg-who b,.wg-who small,.wg-bal b,.wg-bal small,.wg-top small,.wg-op small{display:block}
+.wg-who small,.wg-bal small,.wg-top small,.wg-op small{color:var(--ink-2);font-size:.75rem}
+.wg-who .wg-flag{color:var(--orange)}
+.wg-bal{text-align:center}
+.wg-bal b{font-size:1.7rem;line-height:1.15;color:var(--gold-2)}
+.wg-card.zero .wg-bal{opacity:.45}
+.wg-more{padding:0 14px 14px}
+.wg-three{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;background:var(--bg-3);border-radius:14px;padding:8px 0}
+.wg-three>div+div{border-inline-start:1px solid var(--line)}
+.wg-three small{display:block;color:var(--ink-2);font-size:.72rem}
+.wg-three b{font-size:1.1rem}
+.wg-three b.e{color:var(--blue)}.wg-three b.a{color:var(--teal)}.wg-three b.s{color:var(--rust)}
+.wg-tot{text-align:center}.wg-tot .wg-bal b{font-size:2.2rem}.wg-tot .wg-three{margin-top:8px}
+.wg-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.wg-act,.wg-pill{min-height:48px;padding:6px 14px;border-radius:14px;border:1px solid var(--line-2);background:var(--bg-3);color:var(--ink);font-family:'Cairo',sans-serif;font-weight:700;cursor:pointer}
+.wg-act.gold,.wg-pill.on{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
+.wg-act.add{color:var(--teal);border-color:var(--teal)}
+.wg-act.undo{color:var(--rust);border-color:var(--rust)}
+.wg-act:disabled,.wg-pill:disabled{opacity:.4;cursor:not-allowed}
+.wg-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.wg-pills .hint{margin:0}
+.wg-back{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:1200}
+.wg-sheet{position:fixed;inset:auto 0 0 0;margin:0 auto;max-width:520px;max-height:88%;overflow-y:auto;z-index:1201;background:var(--bg-2);border:1px solid var(--gold);border-radius:24px 24px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.wg-top,.wg-op{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.wg-op{padding:9px 0;border-bottom:1px solid var(--line)}
+.wg-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.wg-quick .wg-pill{min-height:54px;font-size:1.15rem}
+.wg-after{text-align:center;margin:6px 0}
