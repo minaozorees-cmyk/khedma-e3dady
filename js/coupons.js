@@ -9,6 +9,7 @@ const GICON=['👦','👧','🧒'];                 // أيقونة عنوان �
 const MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const BAR='━━━━━━━━━━━━━━━━━━━━━━━━━';
 const collator=new Intl.Collator('ar');
+export const COUPONS_PER_CHAPTER=10;   // (v9.550) الإصحاح الواحد (أول محاولة) = ١٠ كوبونات؛ count = عدد الإصحاحات، coupons/total = الكوبونات
 
 // الأسبوع أحد→سبت. k = YYYY-MM-DD (تاريخ محلي). getDay(): الأحد=0
 export const weekStart=(k)=>addDays(k,-parse(k).getDay());
@@ -47,10 +48,10 @@ export function aggregate(rows,from,to,gender='all'){
   }
   const rank=(g)=>{ const i=GRADES.indexOf(g); return i<0?99:i; };
   const groups=[...by.entries()].sort((a,b)=>rank(a[0])-rank(b[0])||collator.compare(a[0],b[0])).map(([grade,G])=>{
-    const students=[...G.values()].map(({ids,...s})=>({...s,accts:ids.size})).sort((a,b)=>b.count-a.count||collator.compare(a.name,b.name));
-    return {grade,students,total:students.reduce((s,x)=>s+x.count,0),zeros:students.reduce((s,x)=>s+x.zero,0)};
+    const students=[...G.values()].map(({ids,...s})=>({...s,accts:ids.size,coupons:s.count*COUPONS_PER_CHAPTER})).sort((a,b)=>b.count-a.count||collator.compare(a.name,b.name));
+    return {grade,students,chapters:students.reduce((s,x)=>s+x.count,0),total:students.reduce((s,x)=>s+x.coupons,0),zeros:students.reduce((s,x)=>s+x.zero,0)};
   });
-  return {groups,total:groups.reduce((s,g)=>s+g.total,0),students:groups.reduce((s,g)=>s+g.students.length,0),zeros:groups.reduce((s,g)=>s+g.zeros,0),merged:groups.reduce((s,g)=>s+g.students.filter(x=>x.accts>1).length,0),noGender:noG.size};
+  return {groups,chapters:groups.reduce((s,g)=>s+g.chapters,0),total:groups.reduce((s,g)=>s+g.total,0),students:groups.reduce((s,g)=>s+g.students.length,0),zeros:groups.reduce((s,g)=>s+g.zeros,0),merged:groups.reduce((s,g)=>s+g.students.filter(x=>x.accts>1).length,0),noGender:noG.size};
 }
 
 // «19 - 25 أكتوبر 2026» أو «28 أكتوبر - 3 نوفمبر 2026» أو «28 ديسمبر 2026 - 3 يناير 2027»
@@ -70,21 +71,21 @@ export function whatsappText(agg,from,to,gender='all'){
   const L=[`📅 ${kindWord(from,to)} ${rangeLabel(from,to)}${genderLabel(gender)?` (${genderLabel(gender)})`:''}`,BAR];
   for(const g of agg.groups){
     L.push(gTitle(g.grade,gender));
-    for(const s of g.students) L.push(`👤 ${s.name}: ${s.count} ${chaptersWord(s.count)}`);
+    for(const s of g.students) L.push(`👤 ${s.name}: ${s.count} ${chaptersWord(s.count)} = ${s.coupons} كوبون`);
     L.push(`📊 المجموع: ${g.total} كوبون`,BAR);
   }
   L.push(`📊 إجمالي ${kindWord(from,to)==='أسبوع'?'الأسبوع':'الفترة'}: ${agg.total} كوبون`);
   return L.join('\n');
 }
 
-// صفوف الإكسيل: [الصف | الاسم | عدد الإصحاحات (الكوبونات)] + مجموع كل صف + الإجمالي
+// صفوف الإكسيل: [الصف | الاسم | عدد الإصحاحات | عدد الكوبونات] + مجموع كل صف + الإجمالي
 export function sheetRows(agg,from,to,gender='all'){
-  const rows=[[`تقرير الكوبونات — ${kindWord(from,to)} ${rangeLabel(from,to)}${genderLabel(gender)?` (${genderLabel(gender)})`:''}`],[],['الصف','الاسم','عدد الإصحاحات المحلولة (الكوبونات)']];
+  const rows=[[`تقرير الكوبونات — ${kindWord(from,to)} ${rangeLabel(from,to)}${genderLabel(gender)?` (${genderLabel(gender)})`:''}`],[],['الصف','الاسم','عدد الإصحاحات المحلولة',`عدد الكوبونات (×${COUPONS_PER_CHAPTER})`]];
   const styles={title:[0],head:[2],total:[]};
   for(const g of agg.groups){
-    for(const s of g.students) rows.push([g.grade,s.name,s.count]);
-    styles.total.push(rows.length); rows.push([`مجموع ${g.grade}`,'',g.total]);
+    for(const s of g.students) rows.push([g.grade,s.name,s.count,s.coupons]);
+    styles.total.push(rows.length); rows.push([`مجموع ${g.grade}`,'',g.chapters,g.total]);
   }
-  styles.total.push(rows.length); rows.push(['إجمالي الكوبونات','',agg.total]);
+  styles.total.push(rows.length); rows.push(['إجمالي الكوبونات','',agg.chapters,agg.total]);
   return {rows,styles};
 }
