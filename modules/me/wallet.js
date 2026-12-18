@@ -7,6 +7,7 @@ import {esc} from '../../js/consts.js';
 
 const CK='coupons';
 const KIND={gift:'🎁 هدية',trip:'🚌 خصم رحلة',paper:'📄 تسليم ورقي',manual:'✍️ إضافة من الخدمة'};
+const en=(v)=>Number(v).toLocaleString('en-US');
 const int=(v)=>{ const x=Math.trunc(Number(v)); return Number.isFinite(x)?x:0; };
 
 export function parse(j){
@@ -23,15 +24,22 @@ function rowHtml(r){
   const val=r.kind==='trip'&&r.value_egp!=null?' (خصم '+D.n(r.value_egp)+' جنيه)':'';
   return '<li><span><b>'+(KIND[r.kind]||'🔖 عملية')+val+'</b><small>'+esc(day(r.at))+'</small></span><bdi dir="ltr" class="'+r.direction+'">'+(r.direction==='in'?'+':'−')+D.n(r.qty)+'</bdi></li>';
 }
+// (v9.549.3) كارت الرصيد: خلفية صورة + نص حقيقي فوقها، وأرقامه إنجليزية. الاسم المكرر: رسالة بدل الرقم. السالب: ٠ + «راجع خادمك» بدون المربعات.
+const pill=(c,ic,l,v)=>'<div class="cp-pill '+c+'"><span class="ic">'+ic+'</span><span class="tx"><small>'+l+'</small><b>'+en(v)+'</b></span></div>';
+export function cardHtml(s){
+  const t='<div class="tt">رصيد كوبوناتي</div>';
+  if(s.review==='duplicate') return '<div class="cp-card"><div class="col">'+t+'<div class="msg">فيه أكتر من حساب بنفس الاسم.<br>راجع خادمك</div></div></div>';
+  const len=en(s.balance).length, sz=len<=5?'s5':len<=6?'s6':'s7';
+  const mid='<div class="mid"><div class="num '+sz+'">'+en(s.balance)+'</div>'+(s.review?'<div class="sub">راجع خادمك</div>':'')+'</div>';
+  const pills=s.review?'':'<div class="cp-pills">'+pill('r','−','منصرف',s.redeemed)+pill('y','🏆','مكسب',s.earned)+pill('g','+','مضاف',s.added)+'</div>';
+  return '<div class="cp-card"><div class="col">'+t+mid+pills+'</div><div class="shine"></div></div>';
+}
 export function bodyHtml(s,staleAt=0){
   const old=staleAt?'<div class="warn">📴 دي آخر نسخة محفوظة ('+esc(day(staleAt))+').</div>':'';
-  if(s.review==='duplicate') return old+'<div class="warn">فيه أكتر من حساب بنفس الاسم. راجع خادمك علشان يعرّفك رصيدك.</div>';
-  const top='<div class="cp-bal"><b>'+D.n(s.balance)+'</b> كوبون</div>';
-  const mid=s.review==='negative'?'<div class="warn">راجع خادمك.</div>':
-    '<div class="cp-sum"><span>مكسوب <b>'+D.n(s.earned)+'</b></span><span>مضاف <b>'+D.n(s.added)+'</b></span><span>اتصرف <b>'+D.n(s.redeemed)+'</b></span></div>';
+  if(s.review==='duplicate') return old+cardHtml(s);
   const help='<p class="hint">بتكسب كوبون عن كل إصحاح بتحله أول مرة.<br>وبتبدّل الكوبونات بهدايا في المعرض أو خصم على الرحلة.</p>';
   const list=s.rows.length?'<ul class="cp-list">'+s.rows.map(rowHtml).join('')+'</ul>':'<p class="hint">مفيش عمليات لسه.</p>';
-  return old+top+mid+help+list;
+  return old+cardHtml(s)+help+list;
 }
 
 // slot = مكان المربّع، group = <details>، body = محتواها، icon = أيقونة المربّع. لو مخفي: المربّع يفضل «قريباً» زي ما هو.
