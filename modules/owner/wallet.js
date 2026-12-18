@@ -1,16 +1,22 @@
+// (v9.549.1) تبويب «عام»: كروت المخدومين + هدية/رحلة/إضافة/تراجع من الكارت (بدل «الأرصدة» و«صرف» و«إضافة»).
 // (v9.546/v9.547/v9.548) 💰 محفظة الكوبونات — المالك فقط.
 // 1-أ: «الأرصدة» + «إعدادات» (تاريخ البداية + معدل الرحلة). 1-ب: «صرف» + «إضافة يدوية» + «السجل» (فلاتر + إلغاء).
 // 1-ج: «تسوية» الأسبوع (معاينة ← تأكيد ← تنفيذ تحت دفعة واحدة) + «الدفعات» داخل السجل (إلغاء دفعة) + «الأرشيف» (تصدير ثم مسح الخريج). المنطق في js/wallet.js، والحساب والفحص الفعلي على السيرفر (الدوال بتتحقق من الدور والرصيد).
 import * as SY from '../../js/sync.js';
 import {esc} from '../../js/consts.js';
-import {key,n} from '../../js/dates.js';
+import {key} from '../../js/dates.js';
 import {SB} from '../../js/sapi.js';
 import * as W from '../../js/wallet.js';
 import {GRADES,rangeLabel} from '../../js/coupons.js';
 import {buildXlsx} from '../../js/xlsx-lite.js';
 
+// (v9.549.1) أرقام المحفظة إنجليزية
+const n=(x)=>Number(x).toLocaleString('en-US');
+const en=(t)=>String(t).replace(/[٠-٩]/g,(d)=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const QUICK={gift:[5,10,20,50],trip:[100,200,300,400],add:[5,10,20,50]};
+const TITLE={gift:'🎁 هدية',trip:'🚌 خصم رحلة',add:'➕ إضافة كوبونات',undo:'↩️ تراجع عن عملية'};
 const LIMIT=300;   // أقصى عدد صفوف أرصدة بتترسم مرة واحدة (البحث بيضيّق)
-const stamp=(t)=>t?new Date(t).toLocaleString('ar-EG',{dateStyle:'medium',timeStyle:'short'}):'—';
+const stamp=(t)=>t?new Date(t).toLocaleString('ar-EG-u-nu-latn',{dateStyle:'medium',timeStyle:'short'}):'—';
 async function call(path,opts){
   const r=await SY.staffApi(path,opts);
   let j=null; try{ j=await r.json(); }catch(e){}
@@ -27,13 +33,13 @@ function downloadXlsx(rows,meta){
   const {rows:rr,styles}=W.sheetRows(rows,meta);
   saveXlsx(buildXlsx({rows:rr,styles,widths:[28,20,10,12,12,12,12],sheetName:'الأرصدة'}),`coupon_balances_${key()}.xlsx`);
 }
-const TABS=[['bal','📊 الأرصدة'],['out','💸 صرف'],['in','➕ إضافة يدوية'],['stl','🧹 تسوية'],['led','📜 السجل'],['arc','🗄️ الأرشيف'],['set','⚙️ إعدادات']];
+const TABS=[['gen','📋 عام'],['stl','🧹 تسوية'],['led','📜 السجل'],['arc','🗄️ الأرشيف'],['set','⚙️ إعدادات']];
 const WARN='display:inline;padding:1px 6px;font-size:.75rem';
 
 export async function mount(el,{role}={}){
   if(role!=='owner'){ el.innerHTML='<div class="ph">هذه الصفحة للمالك فقط.</div>'; return; }
   if(!SY.enabled()){ el.innerHTML='<div class="ph">المزامنة غير مفعّلة (js/config.js فاضي).</div>'; return; }
-  const S={tab:'bal',data:null,busy:false,err:'',q:'',grade:'',status:'active',sort:'balance',msg:'',confirm:null,
+  const S={tab:'gen',open:'',sh:null,data:null,busy:false,err:'',q:'',grade:'',status:'active',sort:'name',msg:'',confirm:null,
     f:{key:'',kind:'gift',qty:'',reason:''},          // صرف
     g:{key:'',qty:'',reason:''},                      // إضافة يدوية
     pq:{f:'',g:'',l:''},                              // نص بحث المخدوم لكل منتقي
@@ -51,31 +57,87 @@ export async function mount(el,{role}={}){
   const msgBox=()=>S.msg?`<div class="hint" id="wmsg">${esc(S.msg)}</div>`:'<div class="hint" id="wmsg"></div>';
   const lock=()=>S.data.startSet?'':'<div class="warn">🔒 حدّد تاريخ بداية الرصيد من «إعدادات» الأول — الصرف والإضافة مقفولين لحد ما يتحدد.</div>';
 
-  // ---------- الأرصدة ----------
+  // ---------- عام: كارت لكل مخدوم (v9.549.1) ----------
+  const stats=(r)=>`<div class="wg-three"><div><small>مكسوب</small><b class="e">${n(r.earned)}</b></div><div><small>مضاف</small><b class="a">${n(r.added)}</b></div><div><small>مصروف</small><b class="s">${n(r.redeemed)}</b></div></div>`;
+  function cardHtml(r){
+    const open=S.open===r.key, fl=W.reviewFlags(r), ok=S.data.startSet, k=esc(r.key);
+    const b=(t,c,label,on)=>`<button class="wg-act ${c}" data-a="do" data-t="${t}" data-k="${k}"${on?'':' disabled'}>${label}</button>`;
+    return `<div class="wg-card${open?' open':''}${r.balance>0?'':' zero'}">
+      <button class="wg-head" data-a="card" data-k="${k}" aria-expanded="${open}"><span class="wg-av">${esc(Array.from(r.name)[0]||'؟')}</span>
+        <span class="wg-who"><b>${esc(r.name)}</b><small>${esc(r.grade||'—')}${r.archived?' · 🎓 خريج':''}</small>${fl.length?`<small class="wg-flag">⚠️ ${esc(fl.join(' · '))}</small>`:''}</span>
+        <span class="wg-bal"><b>${n(r.balance)}</b><small>كوبون</small></span><i>${open?'▲':'▼'}</i></button>
+      ${open?`<div class="wg-more">${stats(r)}${r.accts>1?`<div class="hint">👯 ${n(r.accts)} حسابات</div>`:''}
+        <div class="wg-acts">${b('gift','gold','🎁 هدية',ok&&r.balance>0)}${b('trip','gold','🚌 رحلة',ok&&r.balance>=100)}${b('add','add','➕ إضافة',ok)}${b('undo','undo','↩️ تراجع',r.ledger_n>0)}</div></div>`:''}</div>`;
+  }
   function listHtml(){
     const rows=view(), t=W.totals(rows), shown=rows.slice(0,LIMIT);
     if(!S.data.rows.length) return '<div class="card2"><div class="hint">مفيش مخدومين لسه.</div></div>';
-    let h=`<div class="card2" style="text-align:center"><div class="code" style="font-size:2rem">${n(t.balance)}</div><div>إجمالي الرصيد · ${n(t.students)} مخدوم</div>
-      <div class="hint">مكسوب ${n(t.earned)} · مضاف ${n(t.added)} · مصروف ${n(t.redeemed)}</div></div>`;
-    if(t.review) h+=`<div class="warn">⚠️ ${n(t.review)} مخدوم محتاجين مراجعة (علامة ⚠️ جنب اسمهم).</div>`;
+    let h=`<div class="card2 wg-tot"><span class="wg-bal"><b>${n(t.balance)}</b><small>إجمالي الرصيد · ${n(t.students)} مخدوم</small></span>${stats(t)}</div>`;
+    if(t.review) h+=`<div class="warn">⚠️ ${n(t.review)} مخدوم محتاجين مراجعة (علامة ⚠️ تحت اسمهم).</div>`;
     if(!rows.length) return h+'<div class="card2"><div class="hint">مفيش نتائج مطابقة.</div></div>';
-    h+=`<div class="card2">${shown.map(r=>{
-      const fl=W.reviewFlags(r).map(x=>`<span class="warn" style="${WARN}">⚠️ ${esc(x)}</span>`).join(' ');
-      return `<div class="row" style="align-items:flex-start"><span>👤 ${esc(r.name)}${r.archived?' <span class="hint" style="display:inline">🎓 خريج</span>':''}<div class="hint">${esc(r.grade||'—')}${r.accts>1?` · 👯 ${n(r.accts)} حسابات`:''} · مكسوب ${n(r.earned)} · مضاف ${n(r.added)} · مصروف ${n(r.redeemed)}</div>${fl?`<div>${fl}</div>`:''}</span><span style="text-align:center"><b style="font-size:1.15rem">${n(r.balance)}</b><div class="hint">كوبون</div></span></div>`;
-    }).join('')}${rows.length>shown.length?`<div class="hint">معروض أول ${n(LIMIT)} من ${n(rows.length)} — استخدم البحث للتضييق.</div>`:''}</div>`;
+    h+=`<div class="wg-grid">${shown.map(cardHtml).join('')}</div>`;
+    if(rows.length>shown.length) h+=`<div class="hint">معروض أول ${n(LIMIT)} من ${n(rows.length)} — استخدم البحث للتضييق.</div>`;
     return h;
   }
-  function balTab(){
-    const d=S.data, gb=(g,l)=>`<button class="btn${S.grade===g?'':' sec'}" style="${SB}" data-a="grade" data-g="${esc(g)}">${esc(l)}</button>`;
-    const sb=(s)=>`<button class="btn${S.status===s?'':' sec'}" style="${SB}" data-a="status" data-s="${s}">${W.STATUS[s]}</button>`;
-    const so=(s,l)=>`<button class="btn${S.sort===s?'':' sec'}" style="${SB}" data-a="sort" data-s="${s}">${l}</button>`;
-    return `${d.startSet?`<div class="hint">الرصيد محسوب من ${esc(d.start)}.</div>`:'<div class="warn">⚠️ تاريخ بداية الرصيد لسه ما اتحددش، فالمكسوب محسوب من أول نتيجة وأرقامه تقديرية. حدّده من «إعدادات» قبل أي صرف.</div>'}
+  function genTab(){
+    const d=S.data, pill=(on,a,attr,l)=>`<button class="wg-pill${on?' on':''}" data-a="${a}" ${attr}>${l}</button>`;
+    const gb=(g,l)=>pill(S.grade===g,'grade',`data-g="${esc(g)}"`,esc(l));
+    const sb=(x)=>pill(S.status===x,'status',`data-s="${x}"`,W.STATUS[x]);
+    const so=(x,l)=>pill(S.sort===x,'sort',`data-s="${x}"`,l);
+    return `${d.startSet?`<div class="hint">الرصيد محسوب من ${esc(d.start)}.</div>`:'<div class="warn">⚠️ تاريخ بداية الرصيد لسه ما اتحددش، فالمكسوب تقديري، والصرف والإضافة مقفولين. حدّده من «إعدادات».</div>'}
       <div class="card2"><div class="fld"><label for="wq">🔎 بحث بالاسم</label><input id="wq" type="search" value="${esc(S.q)}" autocomplete="off"></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">${sb('active')}${sb('grad')}${sb('all')}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">${gb('','كل الصفوف')}${GRADES.map(g=>gb(g,g.replace(' الإعدادي',''))).join('')}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><span class="hint" style="align-self:center">ترتيب:</span>${so('balance','الرصيد')}${so('name','الاسم')}${so('earned','المكسوب')}${so('grade','الصف')}</div></div>
+      <div class="wg-pills">${gb('','كل الصفوف')}${GRADES.map(g=>gb(g,g.replace(' الإعدادي',''))).join('')}</div>
+      <div class="wg-pills">${sb('active')}${sb('grad')}${sb('all')}</div>
+      <div class="wg-pills"><span class="hint">ترتيب:</span>${so('name','الاسم')}${so('balance','الرصيد')}${so('earned','المكسوب')}${so('grade','الصف')}</div></div>
       <div id="wl">${listHtml()}</div>
-      <div class="card2"><button class="btn sec" data-a="xlsx">📤 تصدير Excel (الظاهر حالياً)</button> <button class="btn sec" data-a="tab" data-t="stl">🧹 تسوية الأسبوع</button>${msgBox()}</div>`;
+      <div class="card2"><button class="btn sec" data-a="xlsx">📤 تصدير Excel (الظاهر حالياً)</button> <button class="btn sec" data-a="tab" data-t="stl">🧹 تسوية الأسبوع</button>${S.sh?'':msgBox()}</div>${sheetHtml()}`;
+  }
+
+  // ---------- لوحة العملية (من تحت) ----------
+  const form=()=>S.sh.type==='add'?S.g:S.f;
+  function check(){
+    const r=find(S.sh.key), o=form(); if(!r) return {ok:false,err:'المخدوم مش موجود.'};
+    return S.sh.type==='add'?W.addCheck({qty:o.qty,reason:o.reason,startSet:S.data.startSet}):W.redeemCheck({balance:r.balance,qty:o.qty,kind:o.kind,reason:o.reason,startSet:S.data.startSet});
+  }
+  function afterText(){
+    const r=find(S.sh.key), o=form(), q=W.parseQty(o.qty), add=S.sh.type==='add';
+    if(!r||!(q>0)) return 'اختار الكمية';
+    if(!add&&q>r.balance) return `الرصيد (${n(r.balance)}) أقل من الكمية`;
+    if(S.sh.type==='trip'&&!W.validTripQty(q)) return 'خصم الرحلة بمضاعفات 100 فقط';
+    return `الرصيد بعد العملية: <b>${n(add?r.balance+q:r.balance-q)}</b>`+(S.sh.type==='trip'?` · الخصم <b>${n(W.tripValue(q,S.data.rate))}</b> جنيه`:'');
+  }
+  function undoHtml(r){
+    const h=S.sh; if(h.busy) return '<div class="ph">جارٍ تحميل العمليات…</div>';
+    if(h.err) return `<div class="err">${esc(h.err)}</div>`;
+    if(!h.rows.length) return '<div class="hint">مفيش عمليات ينفع ترجع فيها. المكسوب من حل الإصحاحات ما بيتلغيش.</div>';
+    return h.rows.map(e=>{
+      let x=`<div class="wg-op"><span><b>${esc(W.kindLabel(e.kind))}</b><small>${e.direction==='in'?'+':'−'}${n(e.qty)} كوبون · ${esc(stamp(e.created_at))}</small></span><button class="wg-act undo" data-a="void" data-id="${esc(e.id)}">إلغاء</button></div>`;
+      if(S.vd&&S.vd.id===e.id) x+=`${W.voidBlocked(e,r.balance)?'<div class="warn">⚠️ الرصيد الحالي أقل من الكمية دي، فالسيرفر هيرفض الإلغاء.</div>':''}<div class="fld"><label for="wv-r">سبب الإلغاء (إجباري) — الإلغاء نهائي</label><input id="wv-r" type="text" maxlength="500" value="${esc(S.vd.reason)}" autocomplete="off"></div><button class="btn" data-a="voidsubmit"${S.opBusy?' disabled':''}>تأكيد التراجع</button>`;
+      return x;
+    }).join('')+(h.more?'<div class="hint">دي آخر 10 عمليات. الأقدم من «السجل».</div>':'');
+  }
+  function sheetHtml(){
+    const h=S.sh, r=h&&find(h.key); if(!r) return '';
+    let body;
+    if(h.type==='undo') body=undoHtml(r);
+    else{
+      const o=form(), add=h.type==='add';
+      body=`<div class="wg-quick">${QUICK[h.type].map(v=>`<button class="wg-pill${W.parseQty(o.qty)===v?' on':''}" data-a="chip" data-v="${v}"${!add&&v>r.balance?' disabled':''}>${v}</button>`).join('')}</div>
+        <div class="fld"><label for="sh-q">أو اكتب الكمية</label><input id="sh-q" type="number" inputmode="numeric" min="1" step="${h.type==='trip'?100:1}" value="${esc(o.qty)}"></div>
+        <div class="fld"><label for="sh-r">${add?'سبب الإضافة (إجباري)':h.type==='gift'?'اسم الهدية (اختياري)':'ملاحظة (اختياري)'}</label><input id="sh-r" type="text" maxlength="500" value="${esc(o.reason)}" autocomplete="off"></div>
+        <div class="wg-after" id="sh-after">${afterText()}</div>
+        <button class="btn" data-a="shok"${S.opBusy?' disabled':''}>${add?'✅ تأكيد الإضافة':'✅ تأكيد الصرف'}</button>`;
+    }
+    return `<div class="wg-back" data-a="shclose"></div><div class="wg-sheet" role="dialog" aria-modal="true"><div class="wg-top"><span><b>${TITLE[h.type]}</b><small>${esc(r.name)} · رصيده ${n(r.balance)}</small></span><button class="wg-pill" data-a="shclose" aria-label="إغلاق">✖</button></div>${body}${msgBox()}</div>`;
+  }
+  async function openSheet(type,k){
+    const r=find(k); if(!r||!TITLE[type]) return;
+    S.msg=''; S.vd=null; const h=S.sh={type,key:k,rows:[],busy:type==='undo',err:'',more:false};
+    if(type==='add') S.g={key:k,qty:'',reason:''}; else if(type!=='undo') S.f={key:k,kind:type,qty:'',reason:''};
+    paint(); if(type!=='undo') return;
+    try{ const rows=W.parseLedger(await call(W.ledgerPath({key:k,status:'active',limit:10}))); h.more=rows.length>10; h.rows=rows.slice(0,10); }
+    catch(e){ h.err=en(W.errText(e.status,e.body)); }
+    h.busy=false; if(S.sh===h) paint();
   }
 
   // ---------- منتقي المخدوم (مشترك: صرف / إضافة / فلتر السجل) ----------
@@ -90,48 +152,10 @@ export async function mount(el,{role}={}){
     return `<div class="fld"><label for="wp-${c}">🔎 ابحث باسم المخدوم</label><input id="wp-${c}" type="search" value="${esc(S.pq[c])}" autocomplete="off"></div><div id="wpl-${c}">${pickList(c)}</div>`;
   }
   function confirmBox(){
-    const op=S.op, T={out:['💸 تأكيد الصرف','العملية بتتسجّل في السجل وممكن تتلغي بعد كده بسبب.','✅ تأكيد الصرف'],
-      in:['➕ تأكيد الإضافة','الإضافة بتغيّر الرصيد وبتتسجّل بسببها. راجع الأرقام كويس.','✅ تأكيد الإضافة'],
-      stl:['🧹 تأكيد التسوية','التسوية بتسجّل صرف «📄 تسليم ورقي» لكل مخدوم تحت دفعة واحدة. تقدر تلغي الدفعة كلها من «السجل ← 📦 الدفعات».','✅ تنفيذ التسوية']}[op.type];
+    const op=S.op, T=['🧹 تأكيد التسوية','التسوية بتسجّل صرف «📄 تسليم ورقي» لكل مخدوم تحت دفعة واحدة. تقدر تلغي الدفعة كلها من «السجل ← 📦 الدفعات».','✅ تنفيذ التسوية'];
     return `<div class="card2"><b>${T[0]}</b>${op.lines.map(l=>`<div class="row"><span>${esc(l)}</span></div>`).join('')}
       <div class="warn">${T[1]}</div>
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" data-a="doop"${S.opBusy?' disabled':''}>${T[2]}</button><button class="btn sec" data-a="cancelop"${S.opBusy?' disabled':''}>↩️ رجوع</button></div></div>${msgBox()}`;
-  }
-
-  // ---------- صرف ----------
-  function tripHint(){
-    const q=W.parseQty(S.f.qty);
-    if(S.f.kind!=='trip') return '';
-    return W.validTripQty(q)?`${n(q)} كوبون = <b>${n(W.tripValue(q,S.data.rate))}</b> جنيه خصم`:'خصم الرحلة بمضاعفات ١٠٠ فقط.';
-  }
-  function outTab(){
-    if(!S.data.startSet) return lock();
-    if(S.op&&S.op.type==='out') return confirmBox();
-    const f=S.f, sel=find(f.key);
-    let h=`<div class="card2"><b>💸 صرف كوبونات</b><div class="hint">الصرف مش بيتجاوز الرصيد. خصم الرحلة بمضاعفات ١٠٠ (كل ١٠٠ = ${n(S.data.rate)} جنيه).</div>${picker('f')}`;
-    if(sel){
-      const canTrip=sel.balance>=100, kb=(k,l,dis)=>`<button class="btn${f.kind===k?'':' sec'}" style="${SB}" data-a="kind" data-k="${k}"${dis?' disabled':''}>${l}</button>`;
-      h+=`<div class="hint">الرصيد الحالي: <b>${n(sel.balance)}</b> كوبون${W.reviewFlags(sel).length?` <span class="warn" style="${WARN}">⚠️ ${esc(W.reviewFlags(sel).join(' · '))}</span>`:''}</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${kb('gift','🎁 هدية',false)}${kb('trip','🚌 خصم رحلة',!canTrip)}</div>${canTrip?'':'<div class="hint">خصم الرحلة مقفول: الرصيد أقل من ١٠٠.</div>'}
-        <div class="fld"><label for="wf-q">الكمية</label>${f.kind==='trip'?`<div style="display:flex;gap:6px;align-items:center"><button class="btn sec" style="${SB}" data-a="qty" data-d="-100">−١٠٠</button><input id="wf-q" type="number" inputmode="numeric" min="100" step="100" value="${esc(f.qty)}" style="flex:1"><button class="btn sec" style="${SB}" data-a="qty" data-d="100">+١٠٠</button></div>`:`<input id="wf-q" type="number" inputmode="numeric" min="1" step="1" value="${esc(f.qty)}">`}</div>
-        <div class="hint" id="wf-hint">${tripHint()}</div>
-        <div class="fld"><label for="wf-r">${f.kind==='gift'?'اسم الهدية (اختياري)':'ملاحظة (اختياري)'}</label><input id="wf-r" type="text" maxlength="500" value="${esc(f.reason)}" autocomplete="off"></div>
-        <button class="btn" data-a="reviewout">متابعة للتأكيد</button>`;
-    }
-    return h+`</div>${msgBox()}`;
-  }
-
-  // ---------- إضافة يدوية ----------
-  function inTab(){
-    if(!S.data.startSet) return lock();
-    if(S.op&&S.op.type==='in') return confirmBox();
-    const g=S.g, sel=find(g.key);
-    let h=`<div class="card2"><b>➕ إضافة كوبونات يدوياً</b><div class="hint">للتعويض أو تصحيح خطأ في الحساب أو مكافأة. السبب إجباري وبيظهر في السجل.</div>${picker('g')}`;
-    if(sel) h+=`<div class="hint">الرصيد الحالي: <b>${n(sel.balance)}</b> كوبون</div>
-      <div class="fld"><label for="wg-q">الكمية</label><input id="wg-q" type="number" inputmode="numeric" min="1" step="1" value="${esc(g.qty)}"></div>
-      <div class="fld"><label for="wg-r">السبب (إجباري)</label><input id="wg-r" type="text" maxlength="500" value="${esc(g.reason)}" autocomplete="off"></div>
-      <button class="btn" data-a="reviewin">متابعة للتأكيد</button>`;
-    return h+`</div>${msgBox()}`;
   }
 
   // ---------- السجل ----------
@@ -174,11 +198,11 @@ export async function mount(el,{role}={}){
       <button class="btn" data-a="savestart">💾 حفظ التاريخ</button>
       ${cf&&cf.type==='start'?`<div class="warn">⚠️ التاريخ الحالي ${esc(d.start)} وهيتغيّر لـ ${esc(cf.value)}. كل الأرصدة هتتغيّر فوراً. تأكيد؟<div style="display:flex;gap:8px;margin-top:6px"><button class="btn" data-a="confirmstart">أيوه، غيّره</button><button class="btn sec" data-a="cancelconfirm">إلغاء</button></div></div>`:''}</div>
       <div class="card2"><b>🚌 قيمة خصم الرحلة</b>
-      <div class="hint">كل ١٠٠ كوبون = <b>${n(d.rate)}</b> جنيه (الحالي).</div>
-      <div class="fld"><label for="wr">جنيه لكل ١٠٠ كوبون</label><input id="wr" type="number" min="1" max="10000" step="any" inputmode="decimal" value="${esc(S.draftRate??d.rate)}"></div>
+      <div class="hint">كل 100 كوبون = <b>${n(d.rate)}</b> جنيه (الحالي).</div>
+      <div class="fld"><label for="wr">جنيه لكل 100 كوبون</label><input id="wr" type="number" min="1" max="10000" step="any" inputmode="decimal" value="${esc(S.draftRate??d.rate)}"></div>
       <button class="btn" data-a="saverate">💾 حفظ المعدل</button></div>
       <div class="card2"><b>👀 ظهور الرصيد للمخدومين</b>
-      <div class="hint">الحالة: <b>${d.visible?'ظاهر ✅':'مخفي 🔒'}</b>. لما يظهر، كل مخدوم يشوف في «حسابي» رصيده وآخر ٣٠ عملية بس، من غير الأسباب والملاحظات.</div>
+      <div class="hint">الحالة: <b>${d.visible?'ظاهر ✅':'مخفي 🔒'}</b>. لما يظهر، كل مخدوم يشوف في «حسابي» رصيده وآخر 30 عملية بس، من غير الأسباب والملاحظات.</div>
       ${d.visible?'<button class="btn sec" data-a="visoff">🙈 إخفاء الرصيد</button>':d.startSet?'<button class="btn" data-a="visask">👀 إظهار الرصيد للمخدومين</button>':'<div class="warn">🔒 حدّد تاريخ بداية الرصيد الأول.</div>'}
       ${cf&&cf.type==='vis'?'<div class="warn">⚠️ كل المخدومين هيشوفوا أرصدتهم. تأكيد؟<div style="display:flex;gap:8px;margin-top:6px"><button class="btn" data-a="visok">أيوه، أظهره</button><button class="btn sec" data-a="cancelconfirm">إلغاء</button></div></div>':''}</div>
       ${msgBox()}`;
@@ -192,22 +216,22 @@ export async function mount(el,{role}={}){
     else if(!B.rows.length) body='<div class="hint">مفيش دفعات تسوية لسه.</div>';
     else body=B.rows.map(b=>{
       const st=W.batchStatus(b);
-      let h=`<div class="row" style="align-items:flex-start${st==='voided'?';opacity:.6':''}"><span>📦 <b>${esc(rangeLabel(b.from,b.to))}</b><div class="hint">${esc(stamp(b.created_at))} · ${n(b.students)} مخدوم · ${n(b.total)} كوبون${st==='partial'?` · الفعّال ${n(b.active_students)} (${n(b.active_total)} كوبون)`:''}</div>${st==='voided'?`<div class="warn" style="${WARN}">↩️ ملغاة بالكامل</div>`:''}</span>${st==='voided'?'':`<button class="btn sec" style="${SB}" data-a="vbatch" data-id="${esc(b.batch_id)}">↩️ إلغاء الدفعة</button>`}</div>`;
+      let h=`<div class="row" style="align-items:flex-start${st==='voided'?';opacity:.6':''}"><span>📦 <b>${esc(en(rangeLabel(b.from,b.to)))}</b><div class="hint">${esc(stamp(b.created_at))} · ${n(b.students)} مخدوم · ${n(b.total)} كوبون${st==='partial'?` · الفعّال ${n(b.active_students)} (${n(b.active_total)} كوبون)`:''}</div>${st==='voided'?`<div class="warn" style="${WARN}">↩️ ملغاة بالكامل</div>`:''}</span>${st==='voided'?'':`<button class="btn sec" style="${SB}" data-a="vbatch" data-id="${esc(b.batch_id)}">↩️ إلغاء الدفعة</button>`}</div>`;
       if(S.vb&&S.vb.id===b.batch_id) h+=`<div class="card2"><b>↩️ إلغاء دفعة التسوية</b><div class="hint">هيتلغي صرف كل المخدومين اللي لسه فعّالين في الدفعة (${n(b.active_students)} مخدوم، ${n(b.active_total)} كوبون) وكوبوناتهم هترجع لأرصدتهم. نهائي وما فيش «فك إلغاء».</div>
         <div class="fld"><label for="wb-r">سبب إلغاء الدفعة (إجباري)</label><input id="wb-r" type="text" maxlength="500" value="${esc(S.vb.reason)}" autocomplete="off"></div>
         <div style="display:flex;gap:8px"><button class="btn" data-a="vbsubmit"${S.opBusy?' disabled':''}>تأكيد إلغاء الدفعة</button><button class="btn sec" data-a="vbcancel"${S.opBusy?' disabled':''}>رجوع</button></div></div>`;
       return h;
     }).join('');
-    return `<div class="card2"><b>📦 دفعات التسوية</b><div class="hint">آخر ٥٠ دفعة. الفرق بين العدد الكلي والفعّال معناه إن بعض عملياتها اتلغت لوحدها من السجل.</div>${body}<button class="btn sec" style="${SB}" data-a="batches" data-r="1">🔄 تحديث الدفعات</button></div>`;
+    return `<div class="card2"><b>📦 دفعات التسوية</b><div class="hint">آخر 50 دفعة. الفرق بين العدد الكلي والفعّال معناه إن بعض عملياتها اتلغت لوحدها من السجل.</div>${body}<button class="btn sec" style="${SB}" data-a="batches" data-r="1">🔄 تحديث الدفعات</button></div>`;
   }
 
   // ---------- تسوية الأسبوع ----------
   const stlPeriod=()=>W.periodFor(S.st.mode,key(),S.st.from,S.st.to);
   function previewHtml(){
     const pv=S.st.pv, t=W.previewTotals(pv.rows,S.st.excluded), ov=pv.overlaps.length>0, blocked=!t.students||(ov&&!S.st.force);
-    let h=`<div class="card2"><b>🔍 معاينة التسوية</b><div class="hint">الفترة الفعلية: <b>${esc(rangeLabel(pv.from,pv.to))}</b></div>`;
+    let h=`<div class="card2"><b>🔍 معاينة التسوية</b><div class="hint">الفترة الفعلية: <b>${esc(en(rangeLabel(pv.from,pv.to)))}</b></div>`;
     if(pv.clamped) h+=`<div class="warn">الفترة اتقصّت: مفيش حاجة بتتسوّى قبل تاريخ بداية الرصيد (${esc(pv.start)}) أو بعد النهارده.</div>`;
-    if(ov) h+=`<div class="warn">⚠️ فيه تسوية غير ملغية متداخلة مع الفترة دي:${pv.overlaps.map(o=>`<div>📦 ${esc(rangeLabel(o.from,o.to))} — ${n(o.students)} مخدوم، ${n(o.total)} كوبون (${esc(stamp(o.created_at))})</div>`).join('')}<div style="margin-top:6px"><button class="btn${S.st.force?'':' sec'}" style="${SB}" data-a="stforce">${S.st.force?'☑':'☐'} أعرف إن فيه تسوية متداخلة وعايز أكمل</button></div><div class="hint">الأحسن تلغي الدفعة السابقة من «السجل ← 📦 الدفعات» بدل ما تسوّي فوقها.</div></div>`;
+    if(ov) h+=`<div class="warn">⚠️ فيه تسوية غير ملغية متداخلة مع الفترة دي:${pv.overlaps.map(o=>`<div>📦 ${esc(en(rangeLabel(o.from,o.to)))} — ${n(o.students)} مخدوم، ${n(o.total)} كوبون (${esc(stamp(o.created_at))})</div>`).join('')}<div style="margin-top:6px"><button class="btn${S.st.force?'':' sec'}" style="${SB}" data-a="stforce">${S.st.force?'☑':'☐'} أعرف إن فيه تسوية متداخلة وعايز أكمل</button></div><div class="hint">الأحسن تلغي الدفعة السابقة من «السجل ← 📦 الدفعات» بدل ما تسوّي فوقها.</div></div>`;
     if(!pv.rows.length) return h+'<div class="hint">مفيش مخدوم عنده كوبونات في الفترة دي.</div></div>';
     h+=`<div class="hint">المحدّد: <b>${n(t.students)}</b> مخدوم، إجمالي <b>${n(t.total)}</b> كوبون${t.capped?` · ⚠️ ${n(t.capped)} رصيدهم أقل من كوبونات الفترة (هيتسوّوا بالمتاح)`:''}${t.zero?` · ${n(t.zero)} رصيدهم صفر (مش هيتسوّوا)`:''}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><button class="btn sec" style="${SB}" data-a="stall">✓ تحديد الكل</button><button class="btn sec" style="${SB}" data-a="stnone">☐ إلغاء الكل</button></div>
@@ -223,7 +247,7 @@ export async function mount(el,{role}={}){
     let h=`<div class="card2"><b>🧹 تسوية الأسبوع</b><div class="hint">لو وزّعت الكوبونات الأسبوعية ورقياً، التسوية بتصفّر <b>كوبونات الفترة المختارة بس</b> (بتتسجّل صرف «📄 تسليم ورقي» لكل مخدوم تحت دفعة واحدة، وتقدر تلغيها). مش بتمسّ كوبونات الأسابيع التانية. الرقم ممكن يختلف عن التقرير الورقي لمخدوم حلّ نفس الإصحاح من حسابين (هنا بيتحسب مرة).</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${mb('prev','الأسبوع اللي فات')}${mb('cur','الأسبوع الحالي')}${mb('custom','تاريخ يدوي')}</div>
       ${st.mode==='custom'?`<div style="display:flex;gap:8px"><div class="fld" style="flex:1"><label for="wt-f">من</label><input id="wt-f" type="date" value="${esc(st.from)}"></div><div class="fld" style="flex:1"><label for="wt-t">إلى</label><input id="wt-t" type="date" value="${esc(st.to)}"></div></div>`:''}
-      <div class="hint">${per?`الفترة: <b>${esc(rangeLabel(per[0],per[1]))}</b>`:'اختر تاريخ صحيح (من قبل إلى، وأقصاها ٤٠٠ يوم).'}</div>
+      <div class="hint">${per?`الفترة: <b>${esc(en(rangeLabel(per[0],per[1])))}</b>`:'اختر تاريخ صحيح (من قبل إلى، وأقصاها 400 يوم).'}</div>
       <button class="btn" data-a="stpreview"${per&&!st.busy?'':' disabled'}>🔍 معاينة (بدون أي تغيير)</button></div>`;
     if(st.pv) h+=previewHtml();
     return h+msgBox();
@@ -244,7 +268,7 @@ export async function mount(el,{role}={}){
     }).join('');
   }
   function arcTab(){
-    return `<div class="card2"><b>🗄️ أرشيف الخريجين</b><div class="hint">الخريجين المؤرشفين، واللي حسابهم اتمسح وفضل له سجل. الخطوات: <b>١) تصدير Excel</b> لرصيده وسجله، <b>٢) مسح</b> بتأكيد باسمه. المسح بيشيل سجل عملياته بس (نتايج الامتحانات ما بتتلمسش)، وممنوع قبل التصدير.</div>
+    return `<div class="card2"><b>🗄️ أرشيف الخريجين</b><div class="hint">الخريجين المؤرشفين، واللي حسابهم اتمسح وفضل له سجل. الخطوات: <b>1) تصدير Excel</b> لرصيده وسجله، <b>2) مسح</b> بتأكيد باسمه. المسح بيشيل سجل عملياته بس (نتايج الامتحانات ما بتتلمسش)، وممنوع قبل التصدير.</div>
       <div class="fld"><label for="wa-q">🔎 بحث بالاسم</label><input id="wa-q" type="search" value="${esc(S.arc.q)}" autocomplete="off"></div>
       <div id="wal">${arcListHtml()}</div>${msgBox()}</div>`;
   }
@@ -256,12 +280,12 @@ export async function mount(el,{role}={}){
       const sh=W.archiveSheet(r,all.slice().reverse());
       saveXlsx(buildXlsx({rows:sh.rows,styles:sh.styles,widths:[18,18,10,10,12,32,22,22,8],sheetName:'المحفظة'}),`coupon_wallet_${r.name.replace(/[\\/:*?"<>|\s]+/g,'_')}_${key()}.xlsx`);
       S.arc.exported[k]=true; S.msg=`✅ اتصدّر ملف Excel (${all.length} عملية). دلوقتي تقدر تمسح.`;
-    }catch(e){ S.msg=W.errText(e.status,e.body); }
+    }catch(e){ S.msg=en(W.errText(e.status,e.body)); }
     S.arc.busyKey=''; paint();
   }
   async function loadBatches(){
     const B=S.bt; if(B.busy) return; B.busy=true; B.err=''; paint();
-    try{ B.rows=W.parseBatches(await rpc('coupon_batches')); B.loaded=true; }catch(e){ B.err=W.errText(e.status,e.body); }
+    try{ B.rows=W.parseBatches(await rpc('coupon_batches')); B.loaded=true; }catch(e){ B.err=en(W.errText(e.status,e.body)); }
     B.busy=false; paint();
   }
 
@@ -270,7 +294,7 @@ export async function mount(el,{role}={}){
     let body;
     if(S.busy&&!d) body='<div class="ph">جارٍ تحميل الأرصدة…</div>';
     else if(!d) body=`<div class="err">${esc(S.err||'تعذّر تحميل الأرصدة.')}</div>`;
-    else body=S.tab==='set'?setTab():S.tab==='out'?outTab():S.tab==='in'?inTab():S.tab==='stl'?stlTab():S.tab==='arc'?arcTab():S.tab==='led'?ledTab():balTab();
+    else body=S.tab==='set'?setTab():S.tab==='stl'?stlTab():S.tab==='arc'?arcTab():S.tab==='led'?ledTab():genTab();
     root.innerHTML=`<div class="card2"><b>💰 محفظة الكوبونات</b>
       <div class="hint">رصيد كل مخدوم = المكسوب (كوبون لكل إصحاح أول محاولة) + المضاف − المصروف. المخدوم = نفس الاسم بغض النظر عن الصف أو عدد الحسابات.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${TABS.map(tb).join('')}<button class="btn sec" style="${SB}" data-a="refresh"${S.busy?' disabled':''}>🔄 تحديث</button></div>
@@ -281,7 +305,7 @@ export async function mount(el,{role}={}){
   async function load(){
     S.busy=true; S.err=''; paint();
     try{ S.data=W.parseBalances(await rpc('coupon_balances')); }
-    catch(e){ S.err=W.errText(e.status,e.body); if(!S.data) S.data=null; }
+    catch(e){ S.err=en(W.errText(e.status,e.body)); if(!S.data) S.data=null; }
     S.busy=false; paint();
   }
   async function loadLedger(more){
@@ -291,7 +315,7 @@ export async function mount(el,{role}={}){
       const j=await call(W.ledgerPath({key:L.key,kind:L.kind,dir:L.dir,status:L.status,from:L.from,to:L.to,offset:L.offset}));
       const rows=W.parseLedger(j); L.more=rows.length>W.LEDGER_PAGE; const page=rows.slice(0,W.LEDGER_PAGE);
       L.rows=more?L.rows.concat(page):page; L.offset=L.rows.length; L.loaded=true; L.stale=false;
-    }catch(e){ L.err=W.errText(e.status,e.body); if(!more) L.rows=[]; }
+    }catch(e){ L.err=en(W.errText(e.status,e.body)); if(!more) L.rows=[]; }
     L.busy=false; paint();
   }
   async function save(name,body,okMsg){
@@ -303,7 +327,7 @@ export async function mount(el,{role}={}){
       await load();
     }catch(e){
       if(e.body&&/confirm_required/.test(String(e.body.message||''))){ S.confirm={type:'start',value:body.p_date}; paint(); return; }
-      S.msg=W.errText(e.status,e.body); paint();
+      S.msg=en(W.errText(e.status,e.body)); paint();
     }
   }
   // تنفيذ عملية (صرف/إضافة/إلغاء): بعدها نعيد تحميل الأرصدة، والسجل يتحمّل عند فتحه
@@ -313,7 +337,7 @@ export async function mount(el,{role}={}){
       const j=await rpc(fn,body); S.msg=typeof okMsg==='function'?okMsg(j):okMsg; after&&after(); S.led.stale=true; S.bt.loaded=false; S.opBusy=false; await load();
       if(S.tab==='led'){ await loadLedger(false); if(S.led.showBatches) await loadBatches(); }
     }catch(e){
-      S.msg=W.errText(e.status,e.body); S.opBusy=false;
+      S.msg=en(W.errText(e.status,e.body)); S.opBusy=false;
       if(e.body&&/insufficient|would_go_negative|already_voided|overlap|nothing_to_settle/.test(String(e.body.message||''))){ S.op=null; S.st.pv=null; S.st.excluded=new Set(); S.st.force=false; await load(); if(S.tab==='led'&&S.led.showBatches) await loadBatches(); } else paint();
     }
   }
@@ -321,7 +345,7 @@ export async function mount(el,{role}={}){
   root.onclick=async(e)=>{
     const t=e.target.closest('[data-a]'); if(!t||t.disabled) return; const a=t.dataset.a, D=t.dataset;
     if(a==='tab'){
-      S.tab=TABS.some(x=>x[0]===D.t)?D.t:'bal'; S.msg=''; S.confirm=null; S.op=null; S.vd=null; S.vb=null; S.arc.pg=null; paint();
+      S.tab=TABS.some(x=>x[0]===D.t)?D.t:'gen'; S.sh=null; S.msg=''; S.confirm=null; S.op=null; S.vd=null; S.vb=null; S.arc.pg=null; paint();
       if(S.tab==='led'&&S.data&&(S.led.stale||!S.led.loaded)) await loadLedger(false);
       return;
     }
@@ -334,29 +358,23 @@ export async function mount(el,{role}={}){
     // منتقي المخدوم
     if(a==='pick'){ const c=['f','g','l'].includes(D.c)?D.c:'f', o=ctxObj(c); if(!find(D.k)) return; o.key=D.k; S.pq[c]=''; S.msg=''; if(c==='l'){ S.led.stale=true; paint(); await loadLedger(false); return; } paint(); return; }
     if(a==='unpick'){ const c=['f','g','l'].includes(D.c)?D.c:'f'; ctxObj(c).key=''; if(c==='f') S.f.qty=''; if(c==='g') S.g.qty=''; if(c==='l'){ S.led.stale=true; paint(); await loadLedger(false); return; } paint(); return; }
-    // صرف
-    if(a==='kind'){ S.f.kind=D.k==='trip'?'trip':'gift'; if(S.f.kind==='trip'&&!W.validTripQty(W.parseQty(S.f.qty))) S.f.qty='100'; S.msg=''; paint(); return; }
-    if(a==='qty'){ const sel=find(S.f.key); const cur=W.parseQty(S.f.qty), base=Number.isFinite(cur)?Math.floor(cur/100)*100:0, max=sel?Math.floor(sel.balance/100)*100:100;
-      S.f.qty=String(Math.max(100,Math.min(max||100,base+Number(D.d)))); paint(); return; }
-    if(a==='reviewout'){
-      const sel=find(S.f.key); if(!sel) return;
-      const c=W.redeemCheck({balance:sel.balance,qty:S.f.qty,kind:S.f.kind,reason:S.f.reason,startSet:S.data.startSet});
-      if(!c.ok){ S.msg=c.err; paint(); return; }
-      S.msg=''; S.op={type:'out',key:sel.key,qty:c.qty,kind:S.f.kind,reason:c.reason,lines:W.redeemSummary({name:sel.name,grade:sel.grade,qty:c.qty,kind:S.f.kind,reason:c.reason,balance:sel.balance,rate:S.data.rate})}; paint(); return;
-    }
-    // إضافة يدوية
-    if(a==='reviewin'){
-      const sel=find(S.g.key); if(!sel) return;
-      const c=W.addCheck({qty:S.g.qty,reason:S.g.reason,startSet:S.data.startSet});
-      if(!c.ok){ S.msg=c.err; paint(); return; }
-      S.msg=''; S.op={type:'in',key:sel.key,qty:c.qty,reason:c.reason,lines:W.addSummary({name:sel.name,grade:sel.grade,qty:c.qty,reason:c.reason,balance:sel.balance})}; paint(); return;
+    // عام: الكروت ولوحة العملية
+    if(a==='card'){ S.open=S.open===D.k?'':D.k; S.msg=''; paint(); return; }
+    if(a==='do'){ await openSheet(D.t,D.k); return; }
+    if(a==='shclose'){ if(S.opBusy) return; S.sh=null; S.vd=null; S.msg=''; paint(); return; }
+    if(a==='chip'){ if(!S.sh) return; form().qty=String(D.v); S.msg=''; paint(); return; }
+    if(a==='shok'){
+      if(!S.sh||S.sh.type==='undo') return;
+      const c=check(); if(!c.ok){ S.msg=c.err; paint(); return; }
+      const h=S.sh, done=()=>{ S.sh=null; };
+      if(h.type==='add') await run('add_coupons',{p_key:h.key,p_qty:c.qty,p_reason:c.reason},'✅ اتضافت الكوبونات',done);
+      else await run('redeem_coupons',{p_key:h.key,p_qty:c.qty,p_kind:h.type,p_reason:c.reason||null},'✅ اتسجّل الصرف',done);
+      return;
     }
     if(a==='cancelop'){ S.op=null; S.msg=''; paint(); return; }
     if(a==='doop'){
       const op=S.op; if(!op) return;
-      if(op.type==='out') await run('redeem_coupons',{p_key:op.key,p_qty:op.qty,p_kind:op.kind,p_reason:op.reason||null},'✅ اتسجّل الصرف',()=>{ S.op=null; S.f={key:'',kind:'gift',qty:'',reason:''}; });
-      else if(op.type==='in') await run('add_coupons',{p_key:op.key,p_qty:op.qty,p_reason:op.reason},'✅ اتضافت الكوبونات',()=>{ S.op=null; S.g={key:'',qty:'',reason:''}; });
-      else if(op.type==='stl') await run('settle_period',{p_from:op.range[0],p_to:op.range[1],p_exclude:op.exclude,p_force:op.force},(j)=>`✅ اتسوّى ${j.students} مخدوم، إجمالي ${j.total} كوبون (الفترة ${j.from} → ${j.to}). تقدر تلغي الدفعة من «السجل ← 📦 الدفعات».`,()=>{ S.op=null; S.st.pv=null; S.st.excluded=new Set(); S.st.force=false; });
+      if(op.type==='stl') await run('settle_period',{p_from:op.range[0],p_to:op.range[1],p_exclude:op.exclude,p_force:op.force},(j)=>`✅ اتسوّى ${j.students} مخدوم، إجمالي ${j.total} كوبون (الفترة ${j.from} → ${j.to}). تقدر تلغي الدفعة من «السجل ← 📦 الدفعات».`,()=>{ S.op=null; S.st.pv=null; S.st.excluded=new Set(); S.st.force=false; });
       return;
     }
     // السجل
@@ -367,7 +385,7 @@ export async function mount(el,{role}={}){
     if(a==='voidcancel'){ S.vd=null; paint(); return; }
     if(a==='voidsubmit'){
       const r=W.cleanReason(S.vd&&S.vd.reason); if(!r){ S.msg='سبب الإلغاء إجباري.'; paint(); return; }
-      await run('void_ledger_entry',{p_id:S.vd.id,p_reason:r},'✅ اتلغت العملية',()=>{ S.vd=null; }); return;
+      await run('void_ledger_entry',{p_id:S.vd.id,p_reason:r},'✅ اتلغت العملية',()=>{ S.vd=null; S.sh=null; }); return;
     }
     // تسوية الأسبوع
     if(a==='stmode'){ const m=['prev','cur','custom'].includes(D.m)?D.m:'prev'; if(m==='custom'&&S.st.mode!=='custom'){ const d=W.periodFor(S.st.mode==='cur'?'cur':'prev',key()); S.st.from=d[0]; S.st.to=d[1]; } S.st.mode=m; S.st.pv=null; S.st.excluded=new Set(); S.st.force=false; S.msg=''; paint(); return; }
@@ -375,7 +393,7 @@ export async function mount(el,{role}={}){
       const per=stlPeriod(); if(!per){ S.msg='اختر فترة صحيحة.'; paint(); return; }
       S.st.busy=true; S.msg=''; S.st.pv=null; paint();
       try{ S.st.pv=W.parsePreview(await rpc('preview_settlement',{p_from:per[0],p_to:per[1]})); S.st.range=per; S.st.excluded=new Set(); S.st.force=false; }
-      catch(e){ S.msg=W.errText(e.status,e.body); }
+      catch(e){ S.msg=en(W.errText(e.status,e.body)); }
       S.st.busy=false; paint(); return;
     }
     if(a==='stx'){ if(S.st.excluded.has(D.k)) S.st.excluded.delete(D.k); else S.st.excluded.add(D.k); paint(); return; }
@@ -387,7 +405,7 @@ export async function mount(el,{role}={}){
       if(!t.students){ S.msg='مفيش حد محدّد للتسوية.'; paint(); return; }
       if(pv.overlaps.length&&!S.st.force){ S.msg='فيه تسوية متداخلة: علّم «أعرف إن فيه تسوية متداخلة» لو عايز تكمل.'; paint(); return; }
       const exc=pv.rows.filter(r=>r.qty>0&&S.st.excluded.has(r.key)).map(r=>r.key), force=pv.overlaps.length>0&&S.st.force;
-      S.msg=''; S.op={type:'stl',range:S.st.range,exclude:exc,force,lines:[W.settleSummary({from:pv.from,to:pv.to,students:t.students,total:t.total}),...(exc.length?[`مستبعد ${exc.length} مخدوم`]:[]),...(t.capped?[`${t.capped} مخدوم هيتسوّوا بالمتاح من رصيدهم (أقل من كوبونات الفترة)`]:[]),...(force?['⚠️ تسوية فوق تسوية سابقة متداخلة (بتأكيد صريح)']:[])]}; paint(); return;
+      S.msg=''; S.op={type:'stl',range:S.st.range,exclude:exc,force,lines:[en(W.settleSummary({from:pv.from,to:pv.to,students:t.students,total:t.total})),...(exc.length?[`مستبعد ${exc.length} مخدوم`]:[]),...(t.capped?[`${t.capped} مخدوم هيتسوّوا بالمتاح من رصيدهم (أقل من كوبونات الفترة)`]:[]),...(force?['⚠️ تسوية فوق تسوية سابقة متداخلة (بتأكيد صريح)']:[])]}; paint(); return;
     }
     // الدفعات (داخل السجل)
     if(a==='batches'){ if(D.r){ await loadBatches(); return; } S.led.showBatches=!S.led.showBatches; S.vb=null; paint(); if(S.led.showBatches&&!S.bt.loaded) await loadBatches(); return; }
@@ -431,14 +449,12 @@ export async function mount(el,{role}={}){
     const id=e.target.id, v=e.target.value;
     if(id==='wq'){ S.q=v; const l=$('#wl'); if(l) l.innerHTML=listHtml(); }
     else if(id==='ws') S.draftStart=v; else if(id==='wr') S.draftRate=v;
-    else if(id==='wf-q'){ S.f.qty=v; const h=$('#wf-hint'); if(h) h.innerHTML=tripHint(); }
-    else if(id==='wf-r') S.f.reason=v;
-    else if(id==='wg-q') S.g.qty=v; else if(id==='wg-r') S.g.reason=v;
+    else if((id==='sh-q'||id==='sh-r')&&S.sh){ form()[id==='sh-q'?'qty':'reason']=v; const h=$('#sh-after'); if(h) h.innerHTML=afterText(); }
     else if(id==='wv-r'){ if(S.vd) S.vd.reason=v; }
     else if(id==='wb-r'){ if(S.vb) S.vb.reason=v; }
     else if(id==='wa-t') S.arc.typed=v;
     else if(id==='wa-q'){ S.arc.q=v; const l=$('#wal'); if(l) l.innerHTML=arcListHtml(); }
-    else if(id==='wp-f'||id==='wp-g'||id==='wp-l'){ const c=id.slice(3); S.pq[c]=v; const l=$('#wpl-'+c); if(l) l.innerHTML=pickList(c); }
+    else if(id==='wp-l'){ const c=id.slice(3); S.pq[c]=v; const l=$('#wpl-'+c); if(l) l.innerHTML=pickList(c); }
   };
   root.onchange=async(e)=>{
     const id=e.target.id, v=e.target.value;
