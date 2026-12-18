@@ -1649,13 +1649,35 @@ body:has(.gate.me) #bbar a.bb-main.on {
   }
 }
 
-/* (v9.549) رصيد كوبوناتي */
+/* (v9.549/v9.549.3) رصيد كوبوناتي */
 .me-grp[hidden] { display: none; }
 .g-coupons { --gc: #8B5CF6; }
 button.qk.q-gf { cursor: pointer; }
-.cp-bal { text-align: center; color: #FFE082; font-weight: 800; }
-.cp-bal b { font-size: 2.2rem; }
-.cp-sum { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-size: 0.82rem; }
+.cp-card { container-type: inline-size; position: relative; width: 100%; aspect-ratio: 2 / 1; border-radius: 6cqw; overflow: hidden; background: #06081c url('../img/me/coupon-card.webp') center / cover no-repeat; color: #fff; isolation: isolate; box-shadow: 0 0 26px rgba(232, 196, 104, 0.28); }
+.cp-card .col { position: absolute; left: 8cqw; top: 7cqw; bottom: 7cqw; width: 55cqw; display: flex; flex-direction: column; justify-content: space-between; text-align: center; }
+.cp-card .mid { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 0; }
+.cp-card .tt { font-size: 6.2cqw; font-weight: 800; line-height: 1.35; background: linear-gradient(#FFF1B8, #F0B93A 60%, #C98A12); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0.4cqw 0.6cqw rgba(0, 0, 0, 0.6)); }
+.cp-card .num { font-weight: 900; line-height: 1.05; direction: ltr; background: linear-gradient(#FFF3C0, #F5BE3E 55%, #C98A12); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0.6cqw 0.8cqw rgba(0, 0, 0, 0.65)) drop-shadow(0 0 2.5cqw rgba(255, 196, 60, 0.35)); }
+.cp-card .num.s5 { font-size: 15.5cqw; }
+.cp-card .num.s6 { font-size: 13cqw; }
+.cp-card .num.s7 { font-size: 11cqw; }
+.cp-card .sub { font-size: 4cqw; font-weight: 800; color: #FFE9A6; }
+.cp-card .msg { margin: auto 0; font-weight: 800; font-size: 4.2cqw; color: #FFD9A0; background: rgba(0, 0, 0, 0.45); border: 0.4cqw solid #F2B563; border-radius: 3cqw; padding: 2cqw; }
+.cp-card .shine { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.16) 50%, transparent 60%); transform: translateX(-120%); animation: cpshine 6s ease-in-out infinite; }
+@keyframes cpshine { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .cp-card .shine { display: none; } }
+.cp-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6cqw; }
+.cp-pill { display: flex; align-items: center; justify-content: center; gap: 1cqw; padding: 0.9cqw 1cqw; border-radius: 99cqw; border: 0.5cqw solid; min-width: 0; }
+.cp-pill .ic { flex: none; width: 4.8cqw; height: 4.8cqw; border-radius: 50%; display: grid; place-items: center; font-weight: 900; line-height: 1; font-size: 3.8cqw; box-shadow: inset 0 0.4cqw 0.6cqw rgba(255, 255, 255, 0.55), 0 0.3cqw 0.6cqw rgba(0, 0, 0, 0.5); }
+.cp-pill .tx { display: flex; flex-direction: column; align-items: center; min-width: 0; line-height: 1.1; }
+.cp-pill small { font-size: 2.4cqw; font-weight: 700; opacity: 0.92; }
+.cp-pill b { font-size: 3.4cqw; font-weight: 900; direction: ltr; }
+.cp-pill.g { background: linear-gradient(#17803a, #0a3f1d); border-color: #3fd16b; }
+.cp-pill.g .ic { background: radial-gradient(circle at 35% 30%, #7dffa0, #1faa48); }
+.cp-pill.y { background: linear-gradient(#222, #0b0b0b); border-color: #F0B93A; }
+.cp-pill.y .ic { background: none; box-shadow: none; font-size: 4.6cqw; }
+.cp-pill.r { background: linear-gradient(#a31616, #4a0808); border-color: #ff5a5a; }
+.cp-pill.r .ic { background: radial-gradient(circle at 35% 30%, #ff9a9a, #d21f1f); }
 .cp-list { list-style: none; margin: 10px 0 0; padding: 0; }
 .cp-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 6px; border-radius: 12px; border: 1px solid var(--line); background: rgba(8, 16, 40, 0.65); color: #fff; }
 .cp-list small { display: block; opacity: 0.8; font-size: 0.72rem; }
