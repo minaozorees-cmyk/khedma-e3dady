@@ -1,5 +1,5 @@
 // غيّر VERSION مع كل تحديث ليصل للأجهزة
-const VERSION='v9.549.1', CACHE='lawha-'+VERSION;
+const VERSION='v9.549.3', CACHE='lawha-'+VERSION;
 // (v9.26) كاش مستقل لنصوص المكتبة (bible/*.json): بيفضل زي ما هو عند تحديث النسخة، فمايتنزّلش الأسفار تاني من الأول
 const BIBLE='lawha-bible-v1';
 const SHELL=['./','index.html','manifest.json','css/app.css','css/fonts.css','css/me.css',
@@ -7,7 +7,7 @@ const SHELL=['./','index.html','manifest.json','css/app.css','css/fonts.css','cs
  'modules/books/index.js','modules/library/index.js','modules/agpeya/index.js','modules/agpeya-read/index.js','modules/liturgy/index.js','modules/confession/index.js',
  'books/index.json','pages/servant.html','pages/generator.html',
  // (v9.531) أيقونات «حسابي» المجسّمة (اختيارية: أي ملف ناقص ما يفشّلش التثبيت — Promise.allSettled)
- 'img/me/agpeya.png','img/me/avatar-boy.png','img/me/avatar-girl.png','img/me/avatar-neutral.png','img/me/bell.png','img/me/bell-green.png','img/me/book-journey.png','img/me/chart.png','img/me/chest.png','img/me/church.png','img/me/church-green.png','img/me/crown.png','img/me/gear.png','img/me/gift.png','img/me/info.png','img/me/laurel.png','img/me/library.png','img/me/open-book.png','img/me/people.png','img/me/star.png','img/me/target.png','img/me/trophy.png','img/me/user.png','img/me/scene-header.webp',
+ 'img/me/agpeya.png','img/me/avatar-boy.png','img/me/avatar-girl.png','img/me/avatar-neutral.png','img/me/bell.png','img/me/bell-green.png','img/me/book-journey.png','img/me/chart.png','img/me/chest.png','img/me/church.png','img/me/church-green.png','img/me/crown.png','img/me/gear.png','img/me/gift.png','img/me/info.png','img/me/laurel.png','img/me/library.png','img/me/open-book.png','img/me/people.png','img/me/star.png','img/me/target.png','img/me/trophy.png','img/me/user.png','img/me/scene-header.webp','img/me/coupon-card.webp',
  'icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png',
  // اختيارية: لو الملف غير موجود لا يفشل التثبيت
  'fonts/Cairo-Variable.woff2','fonts/Tajawal-Regular.woff2','fonts/Tajawal-Bold.woff2','fonts/Amiri-Regular.woff2','fonts/Amiri-Bold.woff2',
