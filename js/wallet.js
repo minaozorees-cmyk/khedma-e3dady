@@ -12,7 +12,7 @@ const int=(v)=>{ const x=Math.trunc(Number(v)); return Number.isFinite(x)?x:0; }
 export function parseBalances(p){
   const o=p&&typeof p==='object'?p:{}, raw=Array.isArray(o.rows)?o.rows:[];
   const rows=raw.filter(r=>r&&r.key).map(r=>({
-    key:String(r.key), name:String(r.name||r.key), grade:r.grade?String(r.grade):'',
+    key:String(r.key), name:String(r.name||r.key), grade:r.grade?String(r.grade):'', gender:r.gender?String(r.gender):'',   // (v9.551.5) gender اختياري (null ← '')
     archived:!!r.archived, orphan:!!r.orphan, accts:int(r.accts), grades_n:int(r.grades_n),
     earned:int(r.earned), added:int(r.added), redeemed:int(r.redeemed), balance:int(r.balance), ledger_n:int(r.ledger_n)
   }));
@@ -103,7 +103,8 @@ export function errText(status,body){
   if(code==='42501'||/not_owner/.test(msg)) return 'العملية دي للمالك فقط.';
   if(status===401||status===403) return 'الجلسة انتهت أو غير مصرّح. سجّل الدخول من جديد.';
   if(status===404||code==='PGRST202'||code==='42883'||code==='42P01'||code==='PGRST205') return 'ملف الـSQL الخاص بالمحفظة (supabase/coupon_wallet.sql) لسه ما اتشغّلش في Supabase.';
-  return status?'تعذّر التنفيذ (رمز '+status+').':'مفيش اتصال بالنت.';
+  const det=msg.replace(/\s+/g,' ').trim().slice(0,140);   // (v9.551.1) سبب السيرفر المختصر عشان التشخيص من لقطة الشاشة
+  return status?'تعذّر التنفيذ (رمز '+status+')'+(det?' — '+det:'')+'.':'مفيش اتصال بالنت.';
 }
 
 // ===================== 1-ب: الصرف والإضافة اليدوية والسجل =====================
@@ -192,7 +193,7 @@ export const validPeriod=(from,to)=>validRange(from,to)&&Math.round((parse(to)-p
 export function parsePreview(j){
   const o=j&&typeof j==='object'?j:{};
   const rows=(Array.isArray(o.rows)?o.rows:[]).filter(r=>r&&r.key).map(r=>({
-    key:String(r.key), name:String(r.name||r.key), grade:r.grade?String(r.grade):'', archived:!!r.archived,
+    key:String(r.key), name:String(r.name||r.key), grade:r.grade?String(r.grade):'', gender:r.gender?String(r.gender):'',   // (v9.551.5) gender اختياري (null ← '') archived:!!r.archived,
     count:int(r.count), balance:int(r.balance), qty:int(r.qty), capped:!!r.capped
   }));
   const overlaps=(Array.isArray(o.overlaps)?o.overlaps:[]).filter(b=>b&&b.batch_id).map(b=>({

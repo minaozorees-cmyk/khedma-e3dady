@@ -28,6 +28,19 @@ export function splitParts(squares,per=PER_COUPON){
   return out;
 }
 
+// (v9.551.5) النوع: 'boys' | 'girls' | '' (غير محدد). نفس تعريف js/coupons.js
+const BOY=/^(ولد|ذكر)$/, GIRL=/^(بنت|انثى|أنثى)$/;
+export const genderOf=(g)=>{ const s=String(g==null?'':g).trim(); return BOY.test(s)?'boys':GIRL.test(s)?'girls':''; };
+export const GENDER_FILTERS=['','boys','girls'];                 // الكل / ولد / بنت
+export const normGenderFilter=(g)=>GENDER_FILTERS.includes(g)?g:'';
+// يطابق الصف الفلتر؟ «الكل» بيشمل غير المحدد، وولد/بنت بيستبعدوه
+export const matchGender=(r,f)=>!f||genderOf(r&&r.gender)===f;
+export function genderCounts(rows){
+  const c={all:0,boys:0,girls:0,unknown:0};
+  for(const r of rows||[]){ c.all++; const g=genderOf(r&&r.gender); if(g==='boys') c.boys++; else if(g==='girls') c.girls++; else c.unknown++; }
+  return c;
+}
+
 // الاستبعاد
 export const REASONS={zero:'رصيده صفر أو سالب',low:'أقل من مربع واحد',graduate:'خريج',dup_name:'اسم مكرر أو أكتر من صف — راجع',unknown:'مش موجود'};
 export function eligibility(r,sq=SQ){
