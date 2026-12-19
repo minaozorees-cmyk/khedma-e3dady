@@ -9,6 +9,7 @@ import {SB} from '../../js/sapi.js';
 import * as W from '../../js/wallet.js';
 import {GRADES,rangeLabel} from '../../js/coupons.js';
 import {buildXlsx} from '../../js/xlsx-lite.js';
+import {createFair} from './paper.js';   // (v9.551) كوبونات المعرض
 
 // (v9.549.1) أرقام المحفظة إنجليزية
 const n=(x)=>Number(x).toLocaleString('en-US');
@@ -33,7 +34,7 @@ function downloadXlsx(rows,meta){
   const {rows:rr,styles}=W.sheetRows(rows,meta);
   saveXlsx(buildXlsx({rows:rr,styles,widths:[28,20,10,12,12,12,12],sheetName:'الأرصدة'}),`coupon_balances_${key()}.xlsx`);
 }
-const TABS=[['gen','📋 عام'],['stl','🧹 تسوية'],['led','📜 السجل'],['arc','🗄️ الأرشيف'],['set','⚙️ إعدادات']];
+const TABS=[['gen','📋 عام'],['stl','🧹 تسوية'],['fair','🎁 المعرض'],['led','📜 السجل'],['arc','🗄️ الأرشيف'],['set','⚙️ إعدادات']];
 const WARN='display:inline;padding:1px 6px;font-size:.75rem';
 
 export async function mount(el,{role}={}){
@@ -53,6 +54,7 @@ export async function mount(el,{role}={}){
   const $=(s)=>root.querySelector(s);
   const view=()=>W.sortRows(W.filterRows(S.data.rows,{q:S.q,grade:S.grade,status:S.status}),S.sort);
   const find=(k)=>k&&S.data?S.data.rows.find(r=>r.key===k):null;
+  const F=createFair({rpc,getData:()=>S.data,onChanged:()=>load(),errText:(e)=>en(W.errText(e.status,e.body))});   // (v9.551) بيحتفظ بحالته بين رسمات المحفظة
   const ctxObj=(c)=>c==='f'?S.f:c==='g'?S.g:S.led;
   const msgBox=()=>S.msg?`<div class="hint" id="wmsg">${esc(S.msg)}</div>`:'<div class="hint" id="wmsg"></div>';
   const lock=()=>S.data.startSet?'':'<div class="warn">🔒 حدّد تاريخ بداية الرصيد من «إعدادات» الأول — الصرف والإضافة مقفولين لحد ما يتحدد.</div>';
@@ -90,7 +92,7 @@ export async function mount(el,{role}={}){
       <div class="wg-pills">${sb('active')}${sb('grad')}${sb('all')}</div>
       <div class="wg-pills"><span class="hint">ترتيب:</span>${so('name','الاسم')}${so('balance','الرصيد')}${so('earned','المكسوب')}${so('grade','الصف')}</div></div>
       <div id="wl">${listHtml()}</div>
-      <div class="card2"><button class="btn sec" data-a="xlsx">📤 تصدير Excel (الظاهر حالياً)</button> <button class="btn sec" data-a="tab" data-t="stl">🧹 تسوية الأسبوع</button>${S.sh?'':msgBox()}</div>${sheetHtml()}`;
+      <div class="card2"><button class="btn sec" data-a="xlsx">📤 تصدير Excel (الظاهر حالياً)</button> <button class="btn sec" data-a="tab" data-t="stl">🧹 تسوية الأسبوع</button> <button class="btn sec" data-a="tab" data-t="fair">🎁 كوبونات المعرض</button>${S.sh?'':msgBox()}</div>${sheetHtml()}`;
   }
 
   // ---------- لوحة العملية (من تحت) ----------
@@ -294,11 +296,12 @@ export async function mount(el,{role}={}){
     let body;
     if(S.busy&&!d) body='<div class="ph">جارٍ تحميل الأرصدة…</div>';
     else if(!d) body=`<div class="err">${esc(S.err||'تعذّر تحميل الأرصدة.')}</div>`;
-    else body=S.tab==='set'?setTab():S.tab==='stl'?stlTab():S.tab==='arc'?arcTab():S.tab==='led'?ledTab():genTab();
+    else body=S.tab==='set'?setTab():S.tab==='stl'?stlTab():S.tab==='fair'?'<div id="fairhost"></div>':S.tab==='arc'?arcTab():S.tab==='led'?ledTab():genTab();
     root.innerHTML=`<div class="card2"><b>💰 محفظة الكوبونات</b>
       <div class="hint">رصيد كل مخدوم = المكسوب (١٠ كوبونات لكل إصحاح أول محاولة) + المضاف − المصروف. المخدوم = نفس الاسم بغض النظر عن الصف أو عدد الحسابات.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${TABS.map(tb).join('')}<button class="btn sec" style="${SB}" data-a="refresh"${S.busy?' disabled':''}>🔄 تحديث</button></div>
       ${d&&S.err?`<div class="err">${esc(S.err)}</div>`:''}${d?`<div class="hint">آخر تحديث للأرصدة: ${esc(stamp(d.at))}</div>`:''}</div>${body}`;
+    if(S.tab==='fair'&&d){ const h=root.querySelector('#fairhost'); if(h){ h.replaceChildren(F.el); F.refresh(); } }   // (v9.551)
   }
 
   // ---------- تحميل ----------
