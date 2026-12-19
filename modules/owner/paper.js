@@ -9,6 +9,7 @@ import {GRADES} from '../../js/coupons.js';
 import * as P from '../../js/paper-coupons.js';
 
 const BG=new URL('../../img/coupon-bg.webp',import.meta.url).href;
+const STAMP=new URL('../../img/coupon-stamp.png',import.meta.url).href;   // (v9.551.3) ختم الكنيسة في رأس الكوبون
 const n=P.num;
 const stamp=(t)=>t?new Date(t).toLocaleString('ar-EG-u-nu-latn',{dateStyle:'medium',timeStyle:'short'}):'—';
 const collator=new Intl.Collator('ar');
@@ -19,7 +20,7 @@ async function printHtml(html){
   const css=document.createElement('style'); css.id=id+'-css'; css.textContent=P.printCss(id);
   const box=document.createElement('div'); box.id=id; box.innerHTML=html;
   document.head.appendChild(css); document.body.appendChild(box);
-  try{ const im=new Image(); im.src=BG; await im.decode(); }catch(e){}                 // الخلفية لازم تتحمّل قبل الطباعة
+  for(const u of [BG,STAMP]){ try{ const im=new Image(); im.src=u; await im.decode(); }catch(e){} }   // الخلفية والختم لازم يتحمّلوا قبل الطباعة
   try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
   const clean=()=>{ removeEventListener('afterprint',clean); box.remove(); css.remove(); };
   addEventListener('afterprint',clean); setTimeout(()=>window.print(),120);
@@ -137,7 +138,7 @@ export function createFair({rpc,getData,onChanged,errText}){
     try{ await fn(); }catch(e){ S.err=errText(e); }
     S.busy=false; render();
   }
-  const docOf=(R,mode,mark)=>P.buildDoc({items:R.items,sq:R.sq,date:R.date||key(),bg:BG,mode,mark:mark||(R.voided?'ملغي':''),emergency:S.emerg,batchId:R.batchId,noRest:S.reprint});
+  const docOf=(R,mode,mark)=>P.buildDoc({items:R.items,sq:R.sq,date:R.date||key(),bg:BG,stamp:STAMP,mode,mark:mark||(R.voided?'ملغي':''),emergency:S.emerg,batchId:R.batchId,noRest:S.reprint});
 
   el.addEventListener('click',async(ev)=>{
     const b=ev.target.closest('[data-fa]'); if(!b||b.tagName==='INPUT') return;
@@ -148,7 +149,7 @@ export function createFair({rpc,getData,onChanged,errText}){
       for(const r of visibleOf(ensureSel(d))){ if(a==='all') S.sel.add(r.key); else S.sel.delete(r.key); }
       render(); return;
     }
-    if(a==='test'){ printHtml(P.couponPages(P.testCoupons(),{bg:BG,date:key(),sq:P.SQ,mark:'تجربة'})); return; }
+    if(a==='test'){ printHtml(P.couponPages(P.testCoupons(),{bg:BG,stamp:STAMP,date:key(),sq:P.SQ,mark:'تجربة'})); return; }
     if(a==='preview'){
       const d=getData(); if(!d) return; ensureSel(d);
       const keys=[...S.sel]; if(!keys.length){ S.err='اختار مخدوم واحد على الأقل.'; render(); return; }
