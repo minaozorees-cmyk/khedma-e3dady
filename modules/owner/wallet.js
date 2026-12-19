@@ -9,6 +9,7 @@ import {SB} from '../../js/sapi.js';
 import * as W from '../../js/wallet.js';
 import {GRADES,rangeLabel} from '../../js/coupons.js';
 import {buildXlsx} from '../../js/xlsx-lite.js';
+import * as PC from '../../js/paper-coupons.js';
 import {createFair} from './paper.js';   // (v9.551) كوبونات المعرض
 
 // (v9.549.1) أرقام المحفظة إنجليزية
@@ -61,11 +62,15 @@ export async function mount(el,{role}={}){
 
   // ---------- عام: كارت لكل مخدوم (v9.549.1) ----------
   const stats=(r)=>`<div class="wg-three"><div><small>مكسوب</small><b class="e">${n(r.earned)}</b></div><div><small>مضاف</small><b class="a">${n(r.added)}</b></div><div><small>مصروف</small><b class="s">${n(r.redeemed)}</b></div></div>`;
+  // (v9.551.6) صورة الولد/البنت (نفس صور «حسابي»)؛ غير محدد ← المحايد؛ لو الصورة فشلت يرجع الحرف الأول
+  const AVI=new URL('../../img/me/',import.meta.url).href, AVN={boys:'avatar-boy',girls:'avatar-girl'};
+  const avHtml=(r)=>{ const ini=esc(Array.from(r.name)[0]||'؟');
+    return `<span class="wg-av" data-ini="${ini}"><img src="${AVI}${AVN[PC.genderOf(r.gender)]||'avatar-neutral'}.png" alt="" draggable="false" decoding="async" onerror="this.parentNode.textContent=this.parentNode.dataset.ini"></span>`; };
   function cardHtml(r){
     const open=S.open===r.key, fl=W.reviewFlags(r), ok=S.data.startSet, k=esc(r.key);
     const b=(t,c,label,on)=>`<button class="wg-act ${c}" data-a="do" data-t="${t}" data-k="${k}"${on?'':' disabled'}>${label}</button>`;
     return `<div class="wg-card${open?' open':''}${r.balance>0?'':' zero'}">
-      <button class="wg-head" data-a="card" data-k="${k}" aria-expanded="${open}"><span class="wg-av">${esc(Array.from(r.name)[0]||'؟')}</span>
+      <button class="wg-head" data-a="card" data-k="${k}" aria-expanded="${open}">${avHtml(r)}
         <span class="wg-who"><b>${esc(r.name)}</b><small>${esc(r.grade||'—')}${r.archived?' · 🎓 خريج':''}</small>${fl.length?`<small class="wg-flag">⚠️ ${esc(fl.join(' · '))}</small>`:''}</span>
         <span class="wg-bal"><b>${n(r.balance)}</b><small>كوبون</small></span><i>${open?'▲':'▼'}</i></button>
       ${open?`<div class="wg-more">${stats(r)}${r.accts>1?`<div class="hint">👯 ${n(r.accts)} حسابات</div>`:''}

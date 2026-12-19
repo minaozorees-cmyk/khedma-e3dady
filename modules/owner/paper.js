@@ -39,17 +39,19 @@ export function createFair({rpc,getData,onChanged,errText}){
   }
   const visibleOf=(eligible)=>{
     const q=normName(S.q||'');
-    return eligible.filter(r=>(!S.grade||r.grade===S.grade)&&P.matchGender(r,S.gender)&&(!q||normName(r.name).includes(q)))
+    return eligible.filter(r=>P.matchGrade(r,S.grade)&&P.matchGender(r,S.gender)&&(!q||normName(r.name).includes(q)))
       .sort((a,b)=>rank(a.grade)-rank(b.grade)||collator.compare(a.name,b.name));
   };
 
   // ---------- اختيار ----------
-  // (v9.551.5) المحددين فعلياً = المحددين × فلتر النوع (نفس اللي بيتبعت للمعاينة والإصدار)
-  const chosenOf=(eligible)=>eligible.filter(r=>S.sel.has(r.key)&&P.matchGender(r,S.gender));
+  // (v9.551.6) المحددين فعلياً = المحددين × فلتر الصف × فلتر النوع (نفس اللي بيتبعت للمعاينة والإصدار).
+  // الفلاتر ما بتمسحش من S.sel، فالاختيارات القديمة بترجع لما الفلتر يرجع «الكل».
+  const chosenOf=(eligible)=>eligible.filter(r=>S.sel.has(r.key)&&P.matchGrade(r,S.grade)&&P.matchGender(r,S.gender));
   const GF=[['','الكل'],['boys','👦 ولد'],['girls','👧 بنت']];
   function sumHtml(eligible){
     const chosen=chosenOf(eligible), T=P.selTotals(chosen);
-    return `${S.gender?`<span class="hint" style="display:inline">فلتر النوع: ${S.gender==='boys'?'ولد':'بنت'} — </span>`:''}<b>${n(T.students)}</b> مخدوم · <b>${n(T.squares)}</b> مربع · <b>${n(T.value)}</b> كوبون<span class="hint" style="display:inline"> (الباقي ${n(T.rest)} يفضل في التطبيق)</span>`;
+    const fl=P.filterLabel(S.grade,S.gender), hid=eligible.filter(r=>S.sel.has(r.key)).length-chosen.length;
+    return `${fl?`<span class="hint" style="display:inline">${esc(fl)} — </span>`:''}<b>${n(T.students)}</b> مخدوم · <b>${n(T.squares)}</b> مربع · <b>${n(T.value)}</b> كوبون<span class="hint" style="display:inline"> (الباقي ${n(T.rest)} يفضل في التطبيق)</span>${hid>0?`<div class="hint">ℹ️ ${n(hid)} محدد مخفي بالفلتر ومش داخل في الإصدار.</div>`:''}`;
   }
   function listHtml(eligible){
     const vis=visibleOf(eligible);
@@ -74,7 +76,9 @@ export function createFair({rpc,getData,onChanged,errText}){
   }
   function selView(d){
     const eligible=ensureSel(d), {excluded}=eligibleOf(d);
-    const tb=(g,l)=>`<button class="btn${S.grade===g?'':' sec'}" style="${SB}" data-fa="grade" data-g="${esc(g)}">${esc(l)}</button>`;
+    const grc=P.gradeCounts(eligible,GRADES);
+    const tb=(g,l,c)=>`<button class="btn${S.grade===g?'':' sec'}" style="${SB}" data-fa="grade" data-g="${esc(g)}">${esc(l)} (${n(c)})</button>`;
+    const grHint=grc.unknown?`<div class="hint">ℹ️ ${n(grc.unknown)} مخدوم صفه غير محدد: بيظهروا في «الكل» بس، ومش بيدخلوا في «أولى» ولا «ثانية» ولا «ثالثة».</div>`:'';
     const gc=P.genderCounts(eligible), gcn={'':gc.all,boys:gc.boys,girls:gc.girls};
     const gb=GF.map(([g,l])=>`<button class="btn${S.gender===g?'':' sec'}" style="${SB}" data-fa="gender" data-g="${g}">${l} (${n(gcn[g])})</button>`).join('');
     const gHint=gc.unknown?`<div class="hint">ℹ️ ${n(gc.unknown)} مخدوم من غير جنس مسجّل: بيظهروا في «الكل» بس، ومش بيدخلوا في «ولد» ولا «بنت».</div>`:'';
@@ -82,7 +86,7 @@ export function createFair({rpc,getData,onChanged,errText}){
     const ex=excluded.length?`<details class="card2"><summary><b>مستبعدين (${n(excluded.length)})</b></summary>${excluded.sort((a,b)=>collator.compare(a.row.name,b.row.name)).slice(0,300).map(x=>`<div class="row"><span>${esc(x.row.name)}<div class="hint">${esc(x.row.grade||'—')} · رصيد ${n(x.row.balance)}</div></span><span class="hint">${esc(P.REASONS[x.reason]||x.reason)}</span></div>`).join('')}</details>`:'';
     return `<div class="card2"><b>🎁 كوبونات المعرض</b>
       <div class="hint">كل ${P.SQ} كوبون = مربع واحد على الورقة، والباقي الأقل من ${P.SQ} يفضل في التطبيق. المخدوم اللي رصيده صفر أو أقل من مربع مستبعد تلقائياً. ٣ كوبونات في صفحة A4.</div>${lock}
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${tb('','الكل')}${GRADES.map(g=>tb(g,g)).join('')}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><span class="hint" style="margin:0;align-self:center">الصف:</span>${tb('','الكل',grc.all)}${GRADES.map(g=>tb(g,P.gradeShort(g),grc.by[g])).join('')}</div>${grHint}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center"><span class="hint" style="margin:0">النوع:</span>${gb}</div>${gHint}
       <div class="fld"><label for="fa-q">بحث بالاسم</label><input id="fa-q" type="text" value="${esc(S.q)}" autocomplete="off"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button class="btn sec" style="${SB}" data-fa="all">☑️ تحديد الظاهر</button><button class="btn sec" style="${SB}" data-fa="none">⬜ إلغاء الظاهر</button></div>
@@ -150,7 +154,7 @@ export function createFair({rpc,getData,onChanged,errText}){
   el.addEventListener('click',async(ev)=>{
     const b=ev.target.closest('[data-fa]'); if(!b||b.tagName==='INPUT') return;
     const a=b.dataset.fa;
-    if(a==='grade'){ S.grade=b.dataset.g||''; render(); return; }
+    if(a==='grade'){ S.grade=P.normGradeFilter(b.dataset.g||'',GRADES); render(); return; }
     if(a==='gender'){ S.gender=P.normGenderFilter(b.dataset.g||''); render(); return; }
     if(a==='all'||a==='none'){
       const d=getData(); if(!d) return;
