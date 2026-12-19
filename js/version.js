@@ -38,4 +38,5 @@
 // v9.551.1: إصلاح coupon_fair_eval (أعمدة خرج بتتعارض مع profiles ← خطأ 400 في «معاينة») + رسالة الخطأ بتعرض سبب السيرفر المختصر (coupon_wallet.sql اشغّله من جديد)
 // v9.551.2: coupon_wallet.sql بقى بيمسح coupon_fair_eval قبل تعريفها (42P13: cannot change return type) فيشتغل من أول مرة
 // v9.551.3: ختم الكنيسة (img/coupon-stamp.png) في رأس كوبونات المعرض المطبوعة — الصادرة والطوارئ والمعاينة والتجربة (js/paper-coupons.js + modules/owner/paper.js + sw.js)
-export const APP_VERSION='v9.551.3';
+// v9.551.4: ختم الكنيسة اتنقل لمكان دايرة «الختم» (تحت جنب التوقيع) بقطر ٢٥ مم، وصندوق «للتسوية» وخانة الاسم رجعوا لمكانهم الأصلي (js/paper-coupons.js + sw.js). مفيش SQL
+export const APP_VERSION='v9.551.4';

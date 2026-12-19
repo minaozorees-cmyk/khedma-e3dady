@@ -96,11 +96,10 @@ export function couponHtml(c,o={}){
   const valHtml=c.blank?'<span class="bl w"></span>':num(c.value);
   return `<div class="cp">${mark?`<div class="wm">${esc(mark)}</div>`:''}
 <div class="hd"${bg?` style="background-image:url('${esc(bg)}')"`:''}>
-${stamp?`<img class="stp" src="${esc(stamp)}" alt="">`:''}
 <div class="tl">للتسوية</div>
 <div class="nm" style="font-size:${c.blank?7:nameSize(c.name)}mm">${nameHtml}</div>
 <div class="ch"><b>${esc(c.code)}</b><span>رقم ${esc(c.blank?c.serial:serialText(c.serial))}</span>${c.grade?`<span>${esc(c.grade)}</span>`:''}${c.parts>1?`<span>${c.part} من ${c.parts}</span>`:''}</div>
-<div class="rw"><div class="tt"><small>الإجمالي</small><b>${valHtml}</b></div><div class="seal">الختم</div><div class="sg"><i></i><small>توقيع المالك${date?' · <bdi dir="ltr">'+esc(date)+'</bdi>':''}</small></div></div>
+<div class="rw"><div class="tt"><small>الإجمالي</small><b>${valHtml}</b></div>${stamp?`<div class="seal sl"><img class="stp" src="${esc(stamp)}" alt=""></div>`:'<div class="seal">الختم</div>'}<div class="sg"><i></i><small>توقيع المالك${date?' · <bdi dir="ltr">'+esc(date)+'</bdi>':''}</small></div></div>
 </div><div class="sqs">${sqs}</div></div>`;
 }
 export function couponPages(coupons,o={}){
@@ -160,9 +159,8 @@ ${I} .cp:last-child{margin-bottom:0}
 ${I} .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:18mm;font-weight:900;color:rgba(235,60,60,.5);transform:rotate(-10deg);z-index:9;letter-spacing:1mm}
 ${I} .hd{position:relative;height:51mm;background-color:#0a0f33;background-size:cover;background-position:center 52%;color:#fff}
 ${I} .hd>*{position:absolute}
-${I} .stp{left:4mm;top:3.5mm;width:26mm;height:26mm;border-radius:50%;object-fit:cover;background:transparent;z-index:1}
-${I} .tl{left:32mm;top:19.5mm;width:16mm;height:6.5mm;border:.3mm dashed #f2cf6b;border-radius:1.5mm;color:#f2cf6b;font-size:2.4mm;text-align:center;padding-top:1.8mm;background:rgba(5,8,30,.55)}
-${I} .nm{left:33mm;right:58mm;top:4mm;height:13mm;display:flex;align-items:center;font-weight:800;color:#ffd966;text-shadow:0 .3mm .8mm #000;line-height:1.15;white-space:nowrap}
+${I} .tl{left:5mm;top:4mm;width:20mm;height:12mm;border:.3mm dashed #f2cf6b;border-radius:1.5mm;color:#f2cf6b;font-size:2.4mm;text-align:center;padding-top:7.5mm;background:rgba(5,8,30,.55)}
+${I} .nm{left:28mm;right:58mm;top:4mm;height:13mm;display:flex;align-items:center;font-weight:800;color:#ffd966;text-shadow:0 .3mm .8mm #000;line-height:1.15;white-space:nowrap}
 ${I} .bl{display:inline-block;width:80mm;border-bottom:.3mm solid #ffd966;height:8mm}
 ${I} .bl.w{width:34mm}
 ${I} .ch{left:5mm;right:58mm;top:19mm;display:flex;gap:2mm;align-items:center;font-size:3mm}
@@ -173,6 +171,8 @@ ${I} .tt{flex:1;display:flex;align-items:baseline;gap:2.5mm;direction:rtl}
 ${I} .tt small{font-size:2.8mm;color:#ddd}
 ${I} .tt b{font-size:11mm;line-height:1;color:#ffd966;direction:ltr;text-shadow:0 .3mm .8mm #000}
 ${I} .seal{width:13mm;height:13mm;border:.3mm dashed #f2cf6b;border-radius:50%;font-size:2.2mm;text-align:center;padding-top:5mm;color:#f2cf6b;flex:none}
+${I} .seal.sl{width:25mm;height:17.5mm;border:none;border-radius:0;padding:0;position:relative}
+${I} .stp{position:absolute;left:0;top:-4.35mm;width:25mm;height:25mm;border-radius:50%;object-fit:cover;background:transparent;display:block}
 ${I} .sg{width:34mm;flex:none;text-align:center}
 ${I} .sg i{display:block;border-bottom:.3mm solid #f2cf6b;height:7mm;margin-bottom:.8mm}
 ${I} .sg small{font-size:2.3mm;color:#ddd}
