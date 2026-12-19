@@ -6,7 +6,7 @@ import * as D from '../../js/dates.js';
 import {esc} from '../../js/consts.js';
 
 const CK='coupons';
-const KIND={gift:'🎁 هدية',trip:'🚌 خصم رحلة',paper:'📄 تسليم ورقي',manual:'✍️ إضافة من الخدمة'};
+const KIND={gift:'🎁 هدية',trip:'🚌 خصم رحلة',paper:'📄 تسليم ورقي',manual:'✍️ إضافة من الخدمة',fair:'🎁 كوبونات المعرض'};
 const en=(v)=>Number(v).toLocaleString('en-US');
 const int=(v)=>{ const x=Math.trunc(Number(v)); return Number.isFinite(x)?x:0; };
 
