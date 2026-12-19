@@ -34,4 +34,5 @@
 // v9.549.2: رقم رصيد الكوبونات في «حسابي» أكبر (تنسيق بس)
 // v9.549.3: كارت «رصيد كوبوناتي» بخلفية صورة (img/me/coupon-card.webp) وأرقام إنجليزية (تنسيق فقط)
 // v9.550: الإصحاح = ١٠ كوبونات (بدل ١) في كل الأرصدة والتقرير الأسبوعي والتسوية، بأثر رجعي من coupon_start؛ منطق الرحلة (كل ١٠٠ = المعدل) زي ما هو (js/coupons.js + modules/owner/coupons.js + نصوص me/owner wallet + supabase/coupon_wallet.sql، اشغّله من جديد)
-export const APP_VERSION='v9.550';
+// v9.551: كوبونات المعرض الورقية (PDF بطباعة A4: ٣ كوبونات في الصفحة): اختيار بدون رصيد صفر ← معاينة ← إصدار نهائي بخصم ← كشوف وجرد (js/paper-coupons.js + modules/owner/paper.js + تبويب «🎁 المعرض» + supabase/coupon_wallet.sql اشغّله من جديد + img/coupon-bg.webp)
+export const APP_VERSION='v9.551';

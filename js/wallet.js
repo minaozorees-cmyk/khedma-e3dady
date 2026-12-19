@@ -89,7 +89,10 @@ const OP_ERRS=[
   ['period_before_start','الفترة كلها قبل تاريخ بداية الرصيد أو في المستقبل، فمفيش حاجة تتسوّى.'],
   ['bad_period','الفترة غير صحيحة (من لازم يكون قبل إلى، وأقصاها ٤٠٠ يوم).'],
   ['not_graduate','المخدوم ده لسه له حساب نشط، والمسح للخريجين المؤرشفين (أو اللي حسابهم اتمسح) بس.'],
-  ['nothing_to_purge','مفيش سجل للمسح عند المخدوم ده.']];
+  ['nothing_to_purge','مفيش سجل للمسح عند المخدوم ده.'],
+  ['nothing_to_issue','مفيش حاجة تتصدر: كل المخدومين المختارين رصيدهم أقل من مربع أو مستبعدين.'],
+  ['bad_keys','اختيار المخدومين غير صحيح (من ١ لـ ٤٠٠ مخدوم).'],
+  ['bad_sq','قيمة المربع غير صحيحة.']];
 // رسالة خطأ مفهومة من رد PostgREST (status + body.code/message)
 export function errText(status,body){
   const code=(body&&body.code)||'', msg=String((body&&(body.message||body.hint))||'');
@@ -104,7 +107,7 @@ export function errText(status,body){
 }
 
 // ===================== 1-ب: الصرف والإضافة اليدوية والسجل =====================
-export const KINDS={gift:'🎁 هدية',trip:'🚌 خصم رحلة',manual:'✍️ إضافة يدوية',paper:'📄 تسليم ورقي'};
+export const KINDS={gift:'🎁 هدية',trip:'🚌 خصم رحلة',manual:'✍️ إضافة يدوية',paper:'📄 تسليم ورقي',fair:'🎁 كوبون معرض'};
 export const kindLabel=(k)=>KINDS[k]||('🔖 '+String(k||'—'));
 export const MAX_QTY=1000000, MAX_REASON=500;
 export const parseQty=(v)=>{ const t=String(v??'').trim(); return /^\d{1,7}$/.test(t)?Number(t):NaN; };
