@@ -923,7 +923,8 @@ body:has(.gate.me) #bbar a.on{color:#F2D98C}
 .wg-card{background:var(--bg-2);border:1px solid var(--line);border-inline-start:4px solid var(--gold);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);overflow:hidden}
 .wg-head{display:flex;align-items:center;gap:10px;width:100%;min-height:72px;padding:12px 14px;background:none;border:0;color:var(--ink);font-family:'Cairo',sans-serif;text-align:start;cursor:pointer}
 .wg-head i{font-style:normal;font-size:.7rem;color:var(--ink-2)}
-.wg-av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--bg-3);border:2px solid var(--gold);color:var(--gold-2);font-weight:800;font-size:1.15rem}
+.wg-av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--bg-3);border:2px solid var(--gold);color:var(--gold-2);font-weight:800;font-size:1.15rem;overflow:hidden}
+.wg-av img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
 .wg-who{flex:1;min-width:0}
 .wg-who b,.wg-who small,.wg-bal b,.wg-bal small,.wg-top small,.wg-op small{display:block}
 .wg-who small,.wg-bal small,.wg-top small,.wg-op small{color:var(--ink-2);font-size:.75rem}
