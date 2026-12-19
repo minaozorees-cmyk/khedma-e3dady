@@ -37,4 +37,5 @@
 // v9.551: كوبونات المعرض الورقية (PDF بطباعة A4: ٣ كوبونات في الصفحة): اختيار بدون رصيد صفر ← معاينة ← إصدار نهائي بخصم ← كشوف وجرد (js/paper-coupons.js + modules/owner/paper.js + تبويب «🎁 المعرض» + supabase/coupon_wallet.sql اشغّله من جديد + img/coupon-bg.webp)
 // v9.551.1: إصلاح coupon_fair_eval (أعمدة خرج بتتعارض مع profiles ← خطأ 400 في «معاينة») + رسالة الخطأ بتعرض سبب السيرفر المختصر (coupon_wallet.sql اشغّله من جديد)
 // v9.551.2: coupon_wallet.sql بقى بيمسح coupon_fair_eval قبل تعريفها (42P13: cannot change return type) فيشتغل من أول مرة
-export const APP_VERSION='v9.551.2';
+// v9.551.3: ختم الكنيسة (img/coupon-stamp.png) في رأس كوبونات المعرض المطبوعة — الصادرة والطوارئ والمعاينة والتجربة (js/paper-coupons.js + modules/owner/paper.js + sw.js)
+export const APP_VERSION='v9.551.3';
