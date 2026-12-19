@@ -41,6 +41,22 @@ export function genderCounts(rows){
   return c;
 }
 
+// (v9.551.6) الصف: '' (كل الصفوف) | اسم الصف الكامل. بيشتغل زي النوع: الكل بيشمل صف غير معروف، وصف معيّن بيستبعده
+export const matchGrade=(r,g)=>!g||String(r&&r.grade||'')===g;
+export const GRADE_SHORT={'الأول الإعدادي':'أولى','الثاني الإعدادي':'ثانية','الثالث الإعدادي':'ثالثة'};
+export const gradeShort=(g)=>GRADE_SHORT[g]||g||'';
+export const normGradeFilter=(g,grades)=>(grades||[]).includes(g)?g:'';
+export function gradeCounts(rows,grades){
+  const c={all:0,unknown:0,by:{}}; for(const g of grades||[]) c.by[g]=0;
+  for(const r of rows||[]){ c.all++; const g=String(r&&r.grade||''); if(g in c.by) c.by[g]++; else c.unknown++; }
+  return c;
+}
+// ملخص الفلاتر الفعّالة: «فلتر الصف: أولى · فلتر النوع: ولد» (فاضي لو مفيش فلتر)
+export function filterLabel(grade,gender){
+  const L=[]; if(grade) L.push('فلتر الصف: '+gradeShort(grade)); if(gender) L.push('فلتر النوع: '+(gender==='boys'?'ولد':'بنت'));
+  return L.join(' · ');
+}
+
 // الاستبعاد
 export const REASONS={zero:'رصيده صفر أو سالب',low:'أقل من مربع واحد',graduate:'خريج',dup_name:'اسم مكرر أو أكتر من صف — راجع',unknown:'مش موجود'};
 export function eligibility(r,sq=SQ){
