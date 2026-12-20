@@ -954,3 +954,22 @@ body:has(.gate.me) #bbar a.on{color:#F2D98C}
 .wg-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
 .wg-quick .wg-pill{min-height:54px;font-size:1.15rem}
 .wg-after{text-align:center;margin:6px 0}
+
+/* (v9.551.8) رصيد الكوبونات: شارة الشريط العلوي + «+N» + كارت الرصيد + تنبيه. عرض فقط، وبتحترم «تقليل الحركة». */
+.cp-badge{flex:none;display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 10px;border-radius:999px;border:1px solid rgba(232,196,104,.55);background:rgba(232,196,104,.14);color:var(--gold-2,#F2D98C);font:700 13px/1 'Cairo',sans-serif;cursor:pointer;white-space:nowrap}
+.cp-badge[hidden]{display:none}
+.cp-badge .ic{font-size:14px;line-height:1}
+.cp-badge b{direction:ltr;font-weight:900;font-variant-numeric:tabular-nums}
+.cp-badge.pop{animation:cpBadgePop .6s ease-out}
+@keyframes cpBadgePop{0%{transform:scale(1)}35%{transform:scale(1.28);box-shadow:0 0 0 6px rgba(240,185,58,.35)}100%{transform:scale(1);box-shadow:0 0 0 0 rgba(240,185,58,0)}}
+#cp-plus{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:1310;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+#cp-plus b{direction:ltr;font:900 64px/1 'Cairo',sans-serif;background:linear-gradient(#FFF3C0,#F5BE3E 55%,#C98A12);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 8px rgba(0,0,0,.55))}
+#cp-plus span{font:800 15px/1.2 'Cairo',sans-serif;color:#FFE9A6;text-shadow:0 2px 6px rgba(0,0,0,.7)}
+#cp-plus.go{animation:cpPlus 1.3s ease-out forwards}
+@keyframes cpPlus{0%{opacity:0;transform:translate(-50%,-30%) scale(.5)}22%{opacity:1;transform:translate(-50%,-50%) scale(1.18)}40%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-90%) scale(1)}}
+#cp-pop{position:fixed;left:50%;transform:translateX(-50%);z-index:1300;width:min(88vw,380px);transition:opacity .3s}
+#cp-pop.out{opacity:0}
+#cp-pop .cp-pop-in{transform-origin:center;filter:drop-shadow(0 10px 26px rgba(0,0,0,.55));animation:cpPopIn .28s ease-out}
+@keyframes cpPopIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+#cp-toast{position:fixed;left:50%;transform:translateX(-50%);z-index:1300;max-width:min(92vw,420px);padding:9px 16px;border-radius:999px;background:#000;color:var(--gold-2,#F2D98C);border:1px solid rgba(232,196,104,.5);font:700 13px/1.4 'Cairo',sans-serif;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+@media(prefers-reduced-motion:reduce){.cp-badge.pop,#cp-plus.go,#cp-pop .cp-pop-in{animation:none!important}#cp-pop{transition:none}}
