@@ -12,6 +12,7 @@ import * as TTS from '../../js/tts.js';
 import * as T from '../../js/solve-timer.js';
 import * as RS from '../../js/read-session.js';
 import * as CE from '../../js/celebrate.js';   // (v9.502) كونفيتي بعد إنهاء الامتحان
+import * as CB from '../../js/coupon-badge.js';   // (v9.551.8) «+10» وكارت الرصيد والشارة بعد الإرسال
 import * as CM from './chmap.js';   // (v9.509) خريطة الإصحاحات للمخدوم
 import {subOf} from '../../js/chmap-logic.js';
 import * as LG from '../../js/chmap-logic.js';   // (v9.510) ظهور الأسفار + أقرب فتح (دوال نقية)
@@ -144,7 +145,7 @@ export async function mount(el,ctx){
       if(!it){ rmap=RS.start(rmap,bid,num,now); it=RS.get(rmap,bid,num,now); }
       rt=T.create(it.el); rt.b=bid; rt.n=num; rPersist();
     }
-    if(isStudent) SY.logOpen(bid,num);
+    if(isStudent){ SY.logOpen(bid,num); CB.warm(prof); }   // (v9.551.8) نجدّد كاش الرصيد في الخلفية: ده «قبل» بتاع +10
   }
   async function startExam(){
     const c=chap(), sel=pickSel(c.questions.length,book().qn), qs=sel.map(i=>c.questions[i]);   // (v9.38) سحب عشوائي لو qn>0
@@ -411,9 +412,10 @@ export async function mount(el,ctx){
     return await staleLines('');
   };
   async function sendNow(btn){
-    CE.flyMaybe(st.att,btn);   // (v9.504) الشخصية والطيارة: شكل جمالي أول ما يضغط (أول محاولة + درجة > ٠، مرة واحدة). مالها علاقة بنتيجة الإرسال وما بترميش خطأ
+    const flyEl=CE.flyMaybe(st.att,btn), tFly=Date.now();   // (v9.504) الشخصية والطيارة: شكل جمالي أول ما يضغط (أول محاولة + درجة > ٠، مرة واحدة). مالها علاقة بنتيجة الإرسال وما بترميش خطأ
     const box=el.querySelector('#sendst'); btn.disabled=true; const lbl=btn.textContent; btn.textContent='جارٍ التحقق والإرسال…'; box.className='hint'; box.textContent='';
     if(isStudent&&prof&&typeof SY.reviveDeadTasks==='function'){ try{ await SY.reviveDeadTasks(prof.id,{force:true}); }catch(e){} }   // (v9.499) المخدوم بيطلب الإرسال صراحةً: المهام القديمة الميتة بـ42501 تترجع تحاول تاني (بدون حد الإحياء)
+    const before=isStudent&&prof&&st.att&&Number(st.att.attemptNo)===1?await CB.snapshot(prof):null;   // (v9.551.8) الرصيد المحفوظ قبل الإرسال
     const [s,u]=await Promise.all([SY.flush(),checkUpdate()]);
     refreshDiag();   // لو صندوق التفاصيل مفتوح نحدّثه
     const say=({off:'المزامنة غير مفعّلة على هذا التطبيق.',offline:'مفيش نت دلوقتي. نتيجتك محفوظة على جهازك وهتتبعت تلقائياً أول ما النت يرجع.',
@@ -425,6 +427,7 @@ export async function mount(el,ctx){
     const link=isLinkErr(s.err);   // (v9.499) أي 42501 باقي بعد المحاولة (ربط صامت + إعادة محاولة) يبقى مش هيتصلّح لوحده: نقول الرسالة بدل «هتتحاول تلقائياً»   // (v9.497) + (v9.498): لو «محتاج كود» نفس الرسالة حتى قبل ما المهمة تموت 42501: رسالة عربية بدل الكود التقني، ومن غير «تم الإرسال ✅» المضلّلة
     box.innerHTML=[link?'':say,s.archived?ARCH_MSG:'',link?linkMsg():(s.dead?'فيه نتيجة تعذّر إرسالها، كلّم المسؤول.':''),link?LINK_CODE:(isLinkErr(s.err)?LINK_CODE:(s.err?'السبب (للمراجعة): '+s.err:'')),up].filter(Boolean).map(esc).join('<br>');
     btn.disabled=false; btn.textContent=lbl;
+    if(before&&!s.dead) CB.afterSend({profile:prof,att:st.att,before,flew:!!flyEl,t0:tFly,synced:s.state==='done'}).catch(()=>{});   // (v9.551.8) +N ← كارت الرصيد ← الشارة (من غير انتظار)
     if(ncOn()&&!el.querySelector('#ncbar')) await render();   // (v9.498) اتعلّم «محتاج كود» أثناء الإرسال: نرسم البانر
   }
   const onClick=el.onclick=async(e)=>{
