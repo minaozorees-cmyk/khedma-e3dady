@@ -99,7 +99,8 @@ async function route(){
   if(role!=='student'){ const st=await db.get('staff'); if(st&&st.mustChange){ forcePw(); return; } }   // كلمة سر مؤقتة ⇒ تغيير إجباري
   setNavVisible(true); showVotd(true); paintWho();
   { const src=role==='student'?await activeProfile():await db.get('staff'); const nm=src&&src.name?String(src.name).trim().split(/\s+/)[0]:''; maybeWelcome(role,nm); }
-  if(role==='student'){ const ap=await activeProfile(); if(ap) setTimeout(()=>import('./push.js').then(m=>m.sync(ap.id)).catch(()=>{}),3000); if(ap) setTimeout(()=>import('./chapter-alerts.js').then(m=>m.start()).catch(()=>{}),2500); }   // (v9.45) تجديد تسجيل الإشعارات (لو مفعّلها)
+  if(role==='student'){ const ap=await activeProfile(); if(ap) setTimeout(()=>import('./push.js').then(m=>m.sync(ap.id)).catch(()=>{}),3000); if(ap) setTimeout(()=>import('./chapter-alerts.js').then(m=>m.start()).catch(()=>{}),2500); if(ap) import('./coupon-badge.js').then(m=>m.start(ap)).catch(()=>{}); }   // (v9.45) تجديد تسجيل الإشعارات (لو مفعّلها) + (v9.551.8) شارة رصيد الكوبونات وكارت الفتح
+  if(role!=='student') import('./coupon-badge.js').then(m=>m.stop()).catch(()=>{});   // (v9.551.8) الشارة للمخدوم بس
   if(role!=='student') setTimeout(()=>import('./push.js').then(m=>m.syncStaff()).catch(()=>{}),3500);   // (v9.48) نفس الشيء لملخص الخدام
   const v=visible(), id=location.hash.replace('#/','')||land();
   const m=v.find(x=>x.id===id)||v[0], main=$('main');
@@ -140,6 +141,7 @@ export async function start(){
   addEventListener('lawha:unread',(e)=>setUnread(e.detail));
   addEventListener('lawha:reqcount',(e)=>{ RW.seen(e.detail); setPending(e.detail); }); // اللوحة نفسها حمّلت العدد
   watch(); buildNav(); addEventListener('hashchange',route); addEventListener('lawha:data',refreshReminders);
+  { const cb=$('#cpBadge'); if(cb) cb.onclick=()=>{ location.hash='#/me'; }; }   // (v9.551.8) الشارة تفتح «حسابي» (رصيد كوبوناتي)
   $('#remind').onclick=(e)=>{ const x=e.target.closest('[data-x]'); if(x){ dismissed.add(x.dataset.x); refreshReminders(); return; } const g=e.target.closest('[data-go]'); if(g) location.hash='#/'+g.dataset.go; };
   route();
   SY.init(); if(role==='student') SY.logSession(); // المزامنة (تتوقف تلقائياً لو config.js فاضي)
