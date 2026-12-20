@@ -58,4 +58,5 @@ export async function mountCoupons({profile,slot,group,body,icon=''}){
   if(!fresh) return;   // أوفلاين/فشل: يفضل آخر كاش (أو «قريباً»)
   paint(fresh,0);
   await db.setAt(profile.id,CK,{at:Date.now(),data:fresh}).catch(()=>{});
+  try{ dispatchEvent(new CustomEvent('lawha:coupons',{detail:{profileId:profile.id,s:fresh}})); }catch(e){}   // (v9.551.8) شارة الشريط العلوي تتحدّث
 }
