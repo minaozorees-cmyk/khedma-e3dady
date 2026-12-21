@@ -14,7 +14,7 @@
 </head>
 <body>
 <canvas id="stars-canvas" aria-hidden="true"></canvas>
-<header><h1>📖 خدمة <span>إعدادي</span></h1><p>كنيسة العذراء مريم المطرانية أبوقرقاص</p><p id="whoName" class="who" style="display:none"></p></header>
+<header><div class="hdr-banner" aria-hidden="true"><img id="hdrBanner" alt="" draggable="false"></div><h1>📖 خدمة <span>إعدادي</span></h1><p>كنيسة العذراء مريم المطرانية أبوقرقاص</p><p id="whoName" class="who" style="display:none"></p></header>
 <div class="topbar">
   <button id="sidebarToggleBtn" type="button" aria-label="القائمة">☰ القائمة</button>
   <div class="topbar-section" id="topSection"></div>
@@ -40,6 +40,8 @@
 <script type="module">
 import {start} from './js/router.js';
 import {initUI} from './js/ui.js';
+import {initHeaderBanner} from './js/hdr-banner.js';   // (v9.552) بانر الهيدر — قراءة عامة، بدون لمس في sync.js/router.js
+initHeaderBanner();
 const net=document.getElementById('net');
 function setNet(){ net.textContent=navigator.onLine?'متصل':'بدون نت'; net.className='badge '+(navigator.onLine?'on':'off'); }
 addEventListener('online',setNet); addEventListener('offline',setNet); setNet();
