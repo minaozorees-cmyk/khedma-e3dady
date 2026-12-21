@@ -15,14 +15,15 @@ export function parse(j){
   if(!j.visible) return {visible:false};
   const review=j.review==='duplicate'||j.review==='negative'?j.review:'';
   if(review==='duplicate') return {visible:true,review,rows:[]};
-  const rows=(Array.isArray(j.rows)?j.rows:[]).slice(0,30).map((r)=>({direction:r.direction==='in'?'in':'out',kind:String(r.kind||''),qty:int(r.qty),value_egp:r.value_egp==null?null:Number(r.value_egp),at:String(r.at||'')}));
+  const rows=(Array.isArray(j.rows)?j.rows:[]).slice(0,30).map((r)=>({direction:r.direction==='in'?'in':'out',kind:String(r.kind||''),qty:int(r.qty),value_egp:r.value_egp==null?null:Number(r.value_egp),at:String(r.at||''),reason:r.reason?String(r.reason).slice(0,500):''}));   // (v9.553) السيرفر بيرجّع reason بس لو المالك ما أخفاهاش
   return {visible:true,review,balance:Math.max(0,int(j.balance)),earned:int(j.earned),added:int(j.added),redeemed:int(j.redeemed),rows};
 }
 export const tileText=(s)=>s.review==='duplicate'?'راجع خادمك':'رصيدك '+D.n(s.balance)+' كوبون';
 const day=(t)=>{ const d=new Date(t); return isNaN(d)?'':d.toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric',timeZone:'Africa/Cairo'}); };
 function rowHtml(r){
   const val=r.kind==='trip'&&r.value_egp!=null?' (خصم '+D.n(r.value_egp)+' جنيه)':'';
-  return '<li><span><b>'+(KIND[r.kind]||'🔖 عملية')+val+'</b><small>'+esc(day(r.at))+'</small></span><bdi dir="ltr" class="'+r.direction+'">'+(r.direction==='in'?'+':'−')+D.n(r.qty)+'</bdi></li>';
+  const why=r.reason?'<small style="opacity:1;color:#FFD98A;font-weight:700">ملاحظة: '+esc(r.reason)+'</small>':'';   // (v9.553)
+  return '<li><span><b>'+(KIND[r.kind]||'🔖 عملية')+val+'</b>'+why+'<small>'+esc(day(r.at))+'</small></span><bdi dir="ltr" class="'+r.direction+'">'+(r.direction==='in'?'+':'−')+D.n(r.qty)+'</bdi></li>';
 }
 // (v9.549.3) كارت الرصيد: خلفية صورة + نص حقيقي فوقها، وأرقامه إنجليزية. الاسم المكرر: رسالة بدل الرقم. السالب: ٠ + «راجع خادمك» بدون المربعات.
 const pill=(c,ic,l,v)=>'<div class="cp-pill '+c+'"><span class="ic">'+ic+'</span><span class="tx"><small>'+l+'</small><b>'+en(v)+'</b></span></div>';
