@@ -59,7 +59,7 @@ const q=encodeURIComponent;
 
 export async function mount(el,{role}={}){
   if(role!=='owner'){ el.innerHTML='<div class="ph">هذه الصفحة للمالك فقط.</div>'; return; }
-  const S={err:'',ok:'',st:{},books:[],acc:[],codes:[],bid:'',pv:null,f:{start:0,date:addDays(key(),1),ot:'21:00',ct:'00:00'}};
+  const S={err:'',ok:'',st:{},books:[],acc:[],codes:[],bid:'',pv:null,cr:{open:false,f:0,t:0},f:{start:0,date:addDays(key(),1),ot:'21:00',ct:'00:00'}};
   const root=document.createElement('div'); root.className='gate'; root.style.maxWidth='720px'; el.innerHTML=''; el.appendChild(root);
   const book=()=>S.books.find(b=>b.id===S.bid);
   const $=(s)=>root.querySelector(s);
@@ -69,6 +69,13 @@ export async function mount(el,{role}={}){
   function setSt(k,type,msg){ if(type) S.st[k]={type,msg}; else delete S.st[k]; const e=root.querySelector(`[data-st="${k}"]`); if(!e) return; e.style.cssText=stCss(type); e.textContent=type?msg:''; }
   const scroller=()=>{ for(let p=root.parentElement;p;p=p.parentElement){ const c=getComputedStyle(p); if(/(auto|scroll)/.test(c.overflowY)&&p.scrollHeight>p.clientHeight) return p; } return document.scrollingElement||document.documentElement; };
   function paint(){ const sc=scroller(), y=sc.scrollTop; draw(); sc.scrollTop=y; }   // إعادة الرسم ما تنطّش بيك لأول الصفحة
+  // (v9.553) نسخ نطاق: من إصحاح X إلى Y ← رسالة واحدة (سطر لكل إصحاح: الاسم + الكود). الإصحاح اللي ملوش كود بيتخطّى.
+  function crPanel(b){
+    const a=b.chapters.map(c=>c.chapterNum).sort((x,y)=>x-y), C=S.cr;
+    if(!a.includes(C.f)) C.f=a[0]; if(!a.includes(C.t)) C.t=a[a.length-1];
+    const op=(v)=>a.map(x=>`<option value="${x}"${x===v?' selected':''}>إصحاح ${n(x)}</option>`).join('');
+    return `<div class="card2" style="margin:8px 0"><b>📋 نسخ أكواد نطاق</b><div class="fld" style="margin-top:8px"><label for="cr-f">من إصحاح</label><select id="cr-f">${op(C.f)}</select></div><div class="fld"><label for="cr-t">إلى إصحاح</label><select id="cr-t">${op(C.t)}</select></div><button class="btn" style="${SB}" data-a="crcopy">📋 نسخ الأكواد</button></div>`;
+  }
   function draw(){
     for(const k of Object.keys(S.st)) if(S.st[k]&&(S.st[k].type==='dirty'||S.st[k].type==='wait')) delete S.st[k];   // حالات مؤقتة ما تتكررش بعد إعادة الرسم
     const b=book(), am=new Map(S.acc.map(a=>[a.book_id+'|'+a.chapter_num,a])), cm=new Map(S.codes.map(c=>[c.book_id+'|'+c.chapter_num,c]));
@@ -99,7 +106,8 @@ export async function mount(el,{role}={}){
         <div class="fld"><label for="bc">القفل <small>(اختياري)</small></label><input type="datetime-local" id="bc"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="${SB}" data-a="bulk">تطبيق على الكل</button><button class="x" data-a="clearall">مسح مواعيد السفر</button></div>${stBox('bulk')}</div>
       <div class="card2"><b>الإصحاحات (${n(b.chapters.length)})</b>
-        <div style="margin:8px 0"><button class="btn sec" style="${SB}" data-a="genmissing"${missing?'':' disabled'}>🔑 توليد كود لكل إصحاح ناقص (${n(missing)})</button></div>
+        <div style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" style="${SB}" data-a="genmissing"${missing?'':' disabled'}>🔑 توليد كود لكل إصحاح ناقص (${n(missing)})</button><button class="btn sec" style="${SB}" data-a="updall">🔄 تحديث كل الأكواد (${n(b.chapters.length)})</button><button class="btn${S.cr.open?'':' sec'}" style="${SB}" data-a="crtoggle">📋 نسخ نطاق</button></div>
+        ${stBox('ua')}${S.cr.open?crPanel(b):''}
         ${b.chapters.map(c=>{ const k=b.id+'|'+c.chapterNum, a=am.get(k), cd=cm.get(k), N=c.chapterNum;
           return `<div class="row" style="display:block"><div><b>إصحاح ${n(N)}</b> <span class="badge ${a?'off':'on'}">${esc(whenC(a))}</span></div>
           <div class="fld" style="margin-top:8px"><label>يفتح</label><input type="datetime-local" data-o="${N}" value="${toLocal(a&&a.opens_at)}"></div>
@@ -139,10 +147,11 @@ export async function mount(el,{role}={}){
   }
   root.addEventListener('change',(e)=>{
     const t=e.target, d=t.dataset||{};
-    if(t.id==='bk'){ S.bid=t.value; S.ok=''; S.err=''; S.pv=null; S.st={}; paint(); return; }
+    if(t.id==='bk'){ S.bid=t.value; S.ok=''; S.err=''; S.pv=null; S.st={}; S.cr={open:false,f:0,t:0}; paint(); return; }
     if(d.po||d.pc){ const r=S.pv&&S.pv.find(x=>x.N===Number(d.po||d.pc)); if(r){ if(d.po) r.o=t.value; else r.c=t.value; } return; }
     if(d.rm){ setSt(Number(d.rm),'dirty','✏️ في تعديل لسه ما اتحفظش — اضغط «حفظ وقت القراءة»'); return; }
     if(d.o||d.c){ setSt(Number(d.o||d.c),'dirty','✏️ في تعديل لسه ما اتحفظش — اضغط «حفظ الميعاد»'); return; }
+    if(t.id==='cr-f'||t.id==='cr-t'){ S.cr[t.id==='cr-f'?'f':'t']=Number(t.value); return; }   // من غير إعادة رسم (عشان التعديلات اللي ما اتحفظتش ما تتمسحش)
     const k={as:'start',ad:'date',at:'ot',ac:'ct'}[t.id]; if(!k) return;
     S.f[k]=k==='start'?Number(t.value):t.value; if(S.pv){ S.pv=null; S.ok=''; paint(); }   // تغيير المدخلات يلغي المعاينة القديمة
   });
@@ -223,6 +232,22 @@ export async function mount(el,{role}={}){
         const body=b.chapters.filter(x=>!have.has(x.chapterNum)).map(x=>({book_id:b.id,chapter_num:x.chapterNum,code:genCode(),created_at:now}));
         if(!body.length) return;
         await run(t,'gm',async()=>{ await upsert(CP,body); return `✅ اتولّد ${n(body.length)} كود`; });
+      }
+      else if(a==='crtoggle'){ S.cr.open=!S.cr.open; paint(); }
+      else if(a==='crcopy'){
+        const lo=Math.min(S.cr.f,S.cr.t), hi=Math.max(S.cr.f,S.cr.t), cm=new Map(S.codes.filter(c=>c.book_id===b.id).map(c=>[c.chapter_num,c.code]));
+        const nums=b.chapters.map(c=>c.chapterNum).filter(x=>x>=lo&&x<=hi).sort((x,y)=>x-y), have=nums.filter(x=>cm.has(x));
+        if(!have.length){ fail('ua','مفيش أكواد في النطاق ده. ولّدها الأول.'); return; }
+        const msg=`أكواد فتح ${b.title}:\n`+have.map(x=>`إصحاح ${n(x)}: ${fmtCode(cm.get(x))}`).join('\n')+`\nاكتب الكود في خانة الكود في شاشة الإصحاح بالتطبيق.`;
+        const ok=await copyText(msg), skipped=nums.length-have.length;
+        const m=ok?`تم نسخ ${n(have.length)} كود (إصحاح ${n(lo)} إلى ${n(hi)}) ✅`+(skipped?` — ${n(skipped)} إصحاح بدون كود اتخطّوا`:''):'تعذّر النسخ، انسخ يدوياً.';
+        S.ok=ok?m:''; S.err=ok?'':m; toast(m,ok?'ok':'err'); paint();
+      }
+      else if(a==='updall'){
+        const have=new Set(S.codes.filter(c=>c.book_id===b.id).map(c=>c.chapter_num)), tot=b.chapters.length, old=b.chapters.filter(c=>have.has(c.chapterNum)).length;
+        if(!confirm(`هيتولّد كود جديد لكل إصحاحات «${b.title}» (${n(tot)} إصحاح).\n• ${n(old)} كود موجود هيتبدّل.\n• ${n(tot-old)} إصحاح مالهمش كود هيتولّد لهم.\n⚠️ الأكواد القديمة مش هتشتغل تاني (اللي فتح بيها قبل كده يفضل مفتوح له).\nمتأكد؟`)) return;
+        const now=new Date().toISOString(), body=b.chapters.map(x=>({book_id:b.id,chapter_num:x.chapterNum,code:genCode(),created_at:now}));
+        await run(t,'ua',async()=>{ await upsert(CP,body); return `✅ اتحدّثت أكواد ${n(body.length)} إصحاح`; });
       }
       else if(a==='revoke'){
         if(!confirm('إلغاء الكود؟ ما حدش هيقدر يفتح بيه تاني (اللي فتح بيه قبل كده يفضل مفتوح له).')) return;

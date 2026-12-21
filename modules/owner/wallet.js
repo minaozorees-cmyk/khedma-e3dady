@@ -16,6 +16,12 @@ import {createFair} from './paper.js';   // (v9.551) كوبونات المعرض
 const n=(x)=>Number(x).toLocaleString('en-US');
 const en=(t)=>String(t).replace(/[٠-٩]/g,(d)=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 const QUICK={gift:[5,10,20,50],trip:[100,200,300,400],add:[5,10,20,50]};
+// (v9.553) شرائح أسباب جاهزة: بتملا حقل السبب/الملاحظة بس (مش أنواع جديدة)، وتقدر تعدّل النص بعدها
+const REASONS={
+  add:['تعويض','مكافأة','مواظبة','نشاط خدمي','كوبونات ورقية','تصحيح رصيد','حفظ/تسميع','مناسبة','فوز مسابقة'],
+  gift:['هدية معرض','كتاب مقدس','ميدالية/تذكار','أدوات مدرسية','حلوى','ملابس','استبدال هدية'],
+  trip:['رحلة الكنيسة','رحلة الصيف','رحلة العائلة','مؤتمر','خصم عام']};
+const STRIP='display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;padding:4px 2px 8px;-webkit-overflow-scrolling:touch;scrollbar-width:thin';
 const TITLE={gift:'🎁 هدية',trip:'🚌 خصم رحلة',add:'➕ إضافة كوبونات',undo:'↩️ تراجع عن عملية'};
 const LIMIT=300;   // أقصى عدد صفوف أرصدة بتترسم مرة واحدة (البحث بيضيّق)
 const stamp=(t)=>t?new Date(t).toLocaleString('ar-EG-u-nu-latn',{dateStyle:'medium',timeStyle:'short'}):'—';
@@ -42,8 +48,8 @@ export async function mount(el,{role}={}){
   if(role!=='owner'){ el.innerHTML='<div class="ph">هذه الصفحة للمالك فقط.</div>'; return; }
   if(!SY.enabled()){ el.innerHTML='<div class="ph">المزامنة غير مفعّلة (js/config.js فاضي).</div>'; return; }
   const S={tab:'gen',open:'',sh:null,data:null,busy:false,err:'',q:'',grade:'',status:'active',sort:'name',msg:'',confirm:null,
-    f:{key:'',kind:'gift',qty:'',reason:''},          // صرف
-    g:{key:'',qty:'',reason:''},                      // إضافة يدوية
+    f:{key:'',kind:'gift',qty:'',reason:'',hidden:false},          // صرف (hidden: إخفاء الملاحظة عن المخدوم — v9.553)
+    g:{key:'',qty:'',reason:'',hidden:false},                      // إضافة يدوية
     pq:{f:'',g:'',l:''},                              // نص بحث المخدوم لكل منتقي
     op:null,opBusy:false,                             // عملية منتظرة التأكيد
     led:{rows:[],loaded:false,stale:true,busy:false,more:false,err:'',key:'',kind:'',dir:'',status:'all',from:'',to:'',offset:0,showBatches:false},
@@ -131,7 +137,9 @@ export async function mount(el,{role}={}){
       const o=form(), add=h.type==='add';
       body=`<div class="wg-quick">${QUICK[h.type].map(v=>`<button class="wg-pill${W.parseQty(o.qty)===v?' on':''}" data-a="chip" data-v="${v}"${!add&&v>r.balance?' disabled':''}>${v}</button>`).join('')}</div>
         <div class="fld"><label for="sh-q">أو اكتب الكمية</label><input id="sh-q" type="number" inputmode="numeric" min="1" step="${h.type==='trip'?100:1}" value="${esc(o.qty)}"></div>
+        <div class="fld"><label>أسباب جاهزة <small>(اضغط لتعبئة الحقل)</small></label><div style="${STRIP}">${REASONS[h.type].map((x,i)=>`<button class="wg-pill${W.cleanReason(o.reason)===x?' on':''}" style="flex:0 0 auto;white-space:nowrap" data-a="rsn" data-i="${i}">${esc(x)}</button>`).join('')}</div></div>
         <div class="fld"><label for="sh-r">${add?'سبب الإضافة (إجباري)':h.type==='gift'?'اسم الهدية (اختياري)':'ملاحظة (اختياري)'}</label><input id="sh-r" type="text" maxlength="500" value="${esc(o.reason)}" autocomplete="off"></div>
+        <label class="chk"><input type="checkbox" id="sh-h"${o.hidden?' checked':''}> 🙈 إخفاء الملاحظة عن المخدوم</label>
         <div class="wg-after" id="sh-after">${afterText()}</div>
         <button class="btn" data-a="shok"${S.opBusy?' disabled':''}>${add?'✅ تأكيد الإضافة':'✅ تأكيد الصرف'}</button>`;
     }
@@ -140,7 +148,7 @@ export async function mount(el,{role}={}){
   async function openSheet(type,k){
     const r=find(k); if(!r||!TITLE[type]) return;
     S.msg=''; S.vd=null; const h=S.sh={type,key:k,rows:[],busy:type==='undo',err:'',more:false};
-    if(type==='add') S.g={key:k,qty:'',reason:''}; else if(type!=='undo') S.f={key:k,kind:type,qty:'',reason:''};
+    if(type==='add') S.g={key:k,qty:'',reason:'',hidden:false}; else if(type!=='undo') S.f={key:k,kind:type,qty:'',reason:'',hidden:false};
     paint(); if(type!=='undo') return;
     try{ const rows=W.parseLedger(await call(W.ledgerPath({key:k,status:'active',limit:10}))); h.more=rows.length>10; h.rows=rows.slice(0,10); }
     catch(e){ h.err=en(W.errText(e.status,e.body)); }
@@ -370,13 +378,14 @@ export async function mount(el,{role}={}){
     if(a==='card'){ S.open=S.open===D.k?'':D.k; S.msg=''; paint(); return; }
     if(a==='do'){ await openSheet(D.t,D.k); return; }
     if(a==='shclose'){ if(S.opBusy) return; S.sh=null; S.vd=null; S.msg=''; paint(); return; }
+    if(a==='rsn'){ if(!S.sh||!REASONS[S.sh.type]) return; const v=REASONS[S.sh.type][Number(D.i)]; if(!v) return; form().reason=v; S.msg=''; paint(); return; }
     if(a==='chip'){ if(!S.sh) return; form().qty=String(D.v); S.msg=''; paint(); return; }
     if(a==='shok'){
       if(!S.sh||S.sh.type==='undo') return;
       const c=check(); if(!c.ok){ S.msg=c.err; paint(); return; }
       const h=S.sh, done=()=>{ S.sh=null; };
-      if(h.type==='add') await run('add_coupons',{p_key:h.key,p_qty:c.qty,p_reason:c.reason},'✅ اتضافت الكوبونات',done);
-      else await run('redeem_coupons',{p_key:h.key,p_qty:c.qty,p_kind:h.type,p_reason:c.reason||null},'✅ اتسجّل الصرف',done);
+      if(h.type==='add') await run('add_coupons',Object.assign({p_key:h.key,p_qty:c.qty,p_reason:c.reason},form().hidden?{p_hidden:true}:{}),'✅ اتضافت الكوبونات',done);   // p_hidden بيتبعت لو متعلّم بس (الافتراضي false على السيرفر)
+      else await run('redeem_coupons',Object.assign({p_key:h.key,p_qty:c.qty,p_kind:h.type,p_reason:c.reason||null},form().hidden?{p_hidden:true}:{}),'✅ اتسجّل الصرف',done);
       return;
     }
     if(a==='cancelop'){ S.op=null; S.msg=''; paint(); return; }
@@ -466,6 +475,7 @@ export async function mount(el,{role}={}){
   };
   root.onchange=async(e)=>{
     const id=e.target.id, v=e.target.value;
+    if(id==='sh-h'){ if(S.sh&&S.sh.type!=='undo') form().hidden=!!e.target.checked; return; }   // (v9.553) إخفاء الملاحظة عن المخدوم
     if(id==='ws') S.draftStart=v; else if(id==='wr') S.draftRate=v;
     else if(id==='wl-f'||id==='wl-t'){ S.led[id==='wl-f'?'from':'to']=v; await loadLedger(false); }
     else if(id==='wt-f'||id==='wt-t'){ S.st[id==='wt-f'?'from':'to']=v; S.st.pv=null; S.st.excluded=new Set(); S.st.force=false; paint(); }
