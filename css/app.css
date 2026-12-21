@@ -39,16 +39,15 @@ header,.topbar,#banner,#remind,main{position:relative;z-index:1}
 
 /* بانر الهيدر (v9.552) — إضافة فقط، لا تعديل على قواعد الهيدر الأصلية تحتها */
 header{position:relative;overflow:hidden}
-.hdr-banner{position:absolute;inset:0;z-index:0;display:none;pointer-events:none;background:#071329}   /* (v9.552.1) كحلي مطابق لحواف الصورة بدل القص */
-.hdr-banner img{width:100%;height:100%;object-fit:contain;display:block}   /* (v9.552.1) contain بدل cover: الصورة كاملة بدون قص */
-body.hdr-banner-on header{min-height:110px;transition:min-height .25s ease}
+.hdr-banner{position:absolute;inset:0;z-index:0;display:none;pointer-events:none;background:#071329}
+.hdr-banner img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}   /* (v9.552.2) cover بدل contain: مع تطابق النسبة (أسفل) مفيش قص فعلي */
+body.hdr-banner-on header{aspect-ratio:2/1;max-height:220px;height:auto;min-height:0;transition:aspect-ratio .25s ease}   /* (v9.552.2) الهيدر يتبع نسبة صورة البانر 2:1 بدل ارتفاع ثابت، فالصورة تملأ المساحة كاملة بدون فراغ جانبي ولا قص */
 body.hdr-banner-on .hdr-banner{display:block}
 body.hdr-banner-off .hdr-banner{display:none!important}   /* صفحة «حسابي» — بدون أي لمس في modules/me */
 header h1,header p,header .who{position:relative;z-index:1}
 /* (v9.552.1) بدون طبقة تظليل: نصوص الهيدر فاتحة فوق البانر في الوضعين، الفاتح يرجع لألوانه الأصلية بدون بانر */
 body.hdr-banner-on header h1,body.hdr-banner-on header p,body.hdr-banner-on header .who{color:#F5F6FA;text-shadow:0 1px 3px rgba(0,0,0,.45)}
 body.hdr-banner-on header h1 span{color:var(--gold-2);text-shadow:0 1px 3px rgba(0,0,0,.45)}
-@media(min-width:700px){ body.hdr-banner-on header{min-height:130px} }
 @media(prefers-reduced-motion:reduce){ body.hdr-banner-on header{transition:none!important} }
 
 /* الهيدر */
