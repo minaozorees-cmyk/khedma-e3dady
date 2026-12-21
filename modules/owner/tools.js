@@ -14,9 +14,10 @@ const csvCell=(v)=>{ const s=v==null?'':String(v); return /[",\n\r]/.test(s)?'"'
 const toCsv=(cols,rows)=>'\uFEFF'+[cols.map(c=>c[1]).join(','),...rows.map(r=>cols.map(c=>csvCell(r[c[0]])).join(','))].join('\r\n');
 const stamp=()=>new Date().toISOString().slice(0,10);
 
+const BANNER_DEFAULT='img/me/scene-header.webp';   // (v9.552) نفس صورة «حسابي» — تناسق الهوية
 export async function mount(el,{role}={}){
   if(role!=='owner'){ el.innerHTML='<div class="ph">هذه الصفحة للمالك فقط.</div>'; return; }
-  const S={profiles:[],last:'',busy:false};
+  const S={profiles:[],last:'',busy:false,banner:{url:'',enabled:false}};
   const root=document.createElement('div'); root.className='gate'; root.style.maxWidth='720px'; el.innerHTML=''; el.appendChild(root);
   const $=(s)=>root.querySelector(s), say=(t,bad)=>{ const m=$('#msg'); if(m) m.innerHTML=t?`<div class="${bad?'err':'hint'}">${esc(t)}</div>`:''; };
   const lbl=()=>{ const d=new Date(), y=d.getFullYear(); return d.getMonth()>=5?`${y}-${y+1}`:`${y-1}-${y}`; };   // السنة الدراسية المنتهية (تُعدَّل يدوياً)
@@ -27,6 +28,16 @@ export async function mount(el,{role}={}){
         <p class="hint">${bk?'آخر نسخة: '+fmt(bk):'لم تُؤخذ نسخة بعد.'}</p>${old?'<div class="warn">خد نسخة احتياطية (مرة كل شهر على الأقل). الخطة المجانية في Supabase مفيهاش نسخ تلقائية.</div>':''}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" style="${SB}" data-a="json">تنزيل كل البيانات (JSON)</button><button class="btn sec" style="${SB}" data-a="csvp">CSV المخدومين</button><button class="btn sec" style="${SB}" data-a="csvr">CSV النتائج</button></div>
         <p class="warn" style="margin-top:8px">الملفات فيها بيانات شخصية وأكواد استرجاع، احفظها في مكان آمن ولا تشاركها. النسخة لا تشمل كلمات سر الحسابات.</p></div>
+      <div class="card2"><b>🖼️ بانر الهيدر (حسب المناسبة)</b>
+        <p class="hint">صورة عريضة خلف عنوان «خدمة إعدادي» في كل الصفحات (ما عدا «حسابي» — تفضل بتصميمها الخاص). رابط خارجي أو مسار داخل الريبو زي <span dir="ltr">img/banners/christmas.webp</span>.</p>
+        <div class="fld"><label for="bnrUrl">رابط الصورة</label><input id="bnrUrl" value="${esc(S.banner.url||'')}" maxlength="500" dir="ltr" placeholder="${esc(BANNER_DEFAULT)}"></div>
+        <label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="bnrOn" type="checkbox" ${S.banner.enabled?'checked':''}> تفعيل البانر</label>
+        <div class="hdr-banner-preview" style="position:relative;height:90px;border-radius:12px;overflow:hidden;background:var(--bg-3);margin:8px 0">
+          <img id="bnrPrev" src="${esc(S.banner.url||BANNER_DEFAULT)}" alt="" style="width:100%;height:100%;object-fit:cover;display:${S.banner.enabled?'block':'none'}">
+          <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,27,61,.65),rgba(10,27,61,.9));display:${S.banner.enabled?'block':'none'}" id="bnrShade"></div>
+          <div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 14px;color:#fff;font-weight:700">📖 خدمة إعدادي</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="${SB}" data-a="bnrSave">حفظ</button><button class="btn sec" style="${SB}" data-a="bnrReset">رجوع للافتراضي</button></div></div>
       <div class="card2"><b>🟢 تنشيط Supabase (Keep-Alive)</b>
         <p class="hint">${lastKA()?'آخر طلب يدوي من الجهاز ده: '+fmt(lastKA()):'لم يُرسل طلب يدوي من الجهاز ده.'}</p>
         <p class="hint">بيبعت طلب قراءة خفيف عشان المشروع المجاني ما يتوقفش لو فضل ٧ أيام من غير نشاط. الـGitHub Action بيعمله تلقائياً كل ٣ أيام، والزر ده للتأكد أو للطوارئ.</p>
@@ -43,6 +54,7 @@ export async function mount(el,{role}={}){
     try{
       S.profiles=await all('/rest/v1/profiles?select=id,grade,deleted_at,archived_at&order=id.asc');
       const m=await api('/rest/v1/app_meta?select=value&key=eq.last_promotion'); S.last=(m&&m[0]&&m[0].value)||'';
+      try{ const b=await api('/rest/v1/rpc/get_header_banner',{method:'POST',body:{}}); if(b) S.banner={url:b.url||'',enabled:!!b.enabled}; }catch(x){}   // (v9.552) فشل جلب البانر لا يوقف باقي الصفحة
     }catch(e){ say(errMsg(e),true); }
     paint();
   }
@@ -91,6 +103,23 @@ export async function mount(el,{role}={}){
       }
       say(force?'اتنفذت الترقية (إجبارياً) ✅':'اتنفذت الترقية ✅'); await load();
     },t);
+    else if(a==='bnrSave') run(async()=>{
+      const url=$('#bnrUrl').value.trim(), on=$('#bnrOn').checked;
+      await api('/rest/v1/rpc/set_header_banner',{method:'POST',body:{p_url:url,p_enabled:on}});
+      S.banner={url,enabled:on}; say('تم حفظ البانر ✅'); paint();
+    },t);
+    else if(a==='bnrReset') run(async()=>{
+      if(!confirm('رجوع لصورة الهيدر الافتراضية؟')) return;
+      await api('/rest/v1/rpc/set_header_banner',{method:'POST',body:{p_url:BANNER_DEFAULT,p_enabled:true}});
+      S.banner={url:BANNER_DEFAULT,enabled:true}; say('تم الرجوع للافتراضي ✅'); paint();
+    },t);
+  });
+  root.addEventListener('input',(e)=>{   // (v9.552) معاينة حيّة بلا حفظ
+    if(e.target.id!=='bnrUrl'&&e.target.id!=='bnrOn') return;
+    const url=$('#bnrUrl').value.trim()||BANNER_DEFAULT, on=$('#bnrOn').checked;
+    const img=$('#bnrPrev'), shade=$('#bnrShade');
+    if(img){ img.src=url; img.style.display=on?'block':'none'; }
+    if(shade) shade.style.display=on?'block':'none';
   });
   paint(); await load();
 }
