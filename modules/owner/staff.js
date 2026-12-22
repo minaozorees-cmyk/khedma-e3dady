@@ -18,7 +18,7 @@ export async function mount(el,{role}={}){
   const S={users:[],made:null,rp:null,rpdone:null,nm:null}; // rp = id الحساب المفتوح له نموذج كلمة السر، rpdone = {email,pw} تظهر مرة واحدة
   const root=document.createElement('div'); root.className='gate'; root.style.maxWidth='720px'; el.innerHTML=''; el.appendChild(root);
   const $=(s)=>root.querySelector(s), say=(t,bad)=>{ const m=$('#msg'); if(m) m.innerHTML=t?`<div class="${bad?'err':'hint'}">${esc(t)}</div>`:''; };
-  async function call(p){ const r=await SY.staffAdmin(p); if(!r.ok) throw new Error(MSG[r.reason]||'تعذّر التنفيذ.'); return r; }
+  async function call(p){ const r=await SY.staffAdmin(p); if(!r.ok) throw new Error((MSG[r.reason]||'تعذّر التنفيذ.')+' ['+r.reason+']'); return r; }
   function paint(){
     root.innerHTML=`<div id="msg"></div>
       ${S.made?`<div class="card2"><b>تم إنشاء الحساب ✅</b><p class="hint"><span dir="ltr">${esc(S.made.email)}</span></p><div class="code" style="font-size:1.3rem;letter-spacing:2px">${esc(S.made.pw)}</div><p class="warn">ابعت له الكلمة دي بنفسك. مش هتظهر تاني، وهيُطلب منه يغيّرها أول دخول.</p><button class="btn sec" style="${SB}" data-a="cp" data-src="made">📋 نسخ بيانات الدخول</button> <button class="btn sec" style="${SB}" data-a="wa" data-src="made">📱 واتساب</button> <button class="btn sec" style="${SB}" data-a="hide">تم، إخفاء</button></div>`:''}
@@ -39,7 +39,7 @@ export async function mount(el,{role}={}){
           ${S.rp===u.id?`<div style="margin-top:10px"><div class="fld"><label for="rp_pw">كلمة السر المؤقتة <small>(٨ أحرف على الأقل)</small></label><input id="rp_pw" dir="ltr" autocomplete="off"></div><div class="err" id="rp_err"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" style="${SB}" data-a="rp-gen">توليد</button><button class="btn" style="${SB}" data-a="rp-run" data-id="${u.id}">تنفيذ</button><button class="btn sec" style="${SB}" data-a="rp-cancel">إلغاء</button></div></div>`:''}`}</div>`).join('')}</div>
       <button class="btn sec" data-a="reload">تحديث</button>`;
   }
-  async function load(){ say('جارٍ التحميل…'); try{ S.users=(await call({action:'list'})).users.sort((a,b)=>(a.role==='owner'?-1:0)-(b.role==='owner'?-1:0)||String(a.email).localeCompare(String(b.email))); say(''); }catch(e){ say(e.message,true); } paint(); }
+  async function load(){ let err=''; paint(); say('جارٍ التحميل…'); try{ S.users=(await call({action:'list'})).users.sort((a,b)=>(a.role==='owner'?-1:0)-(b.role==='owner'?-1:0)||String(a.email).localeCompare(String(b.email))); }catch(e){ err=e.message; } paint(); if(err) say(err,true); }
   root.addEventListener('click',async(e)=>{
     const t=e.target.closest('[data-a]'); if(!t||t.disabled||t.tagName==='SELECT') return; const a=t.dataset.a;
     try{
