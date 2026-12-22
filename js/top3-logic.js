@@ -16,6 +16,13 @@ export function currentBooks(books,AC,LG,now){
   }));
 }
 
+// (v9.556) مفيش سفر جاري: آخر سفر انتهى (الأحدث قفلاً، ولو من غير ميعاد قفل ← آخر حل للمخدوم)
+export function lastEnded(books,AC,LG,stats=[]){
+  const at=(b)=>Math.max(0,...b.chapters.map((c)=>c.lock&&c.lock.why==='after'&&Number.isFinite(c.lock.at)?c.lock.at:0))||(stats.find((s)=>s.id===b.id)||{}).lastAt||0;
+  const b=adapt(books,AC).filter((x)=>LG.bookEnded(x)).sort((x,y)=>at(y)-at(x))[0];
+  return b?{id:b.id,title:b.title,n:b.chapters.length,opened:b.chapters.length}:null;
+}
+
 // (v9.546.1) السفر بشكل LG (قفل/محلول) من ملف السفر
 export function adapt(books,AC){
   return (Array.isArray(books)?books:[]).filter((b)=>b&&Array.isArray(b.chapters)&&b.chapters.length).map((b)=>({
