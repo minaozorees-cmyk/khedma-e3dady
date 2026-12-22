@@ -26,13 +26,25 @@ export async function mountTop3(box,{profile,books,attempts,pbox,failed=false}){
     let cur=T.currentBooks(books,AC,LG,AC.now());
     const stats=T.bookStats(books,attempts);
     let allOpen=false;
+    let prev=T.lastEnded(books,AC,LG,stats);   // (v9.556)
+    const shown=()=>cur.length?cur:(prev?[prev]:[]);
     const meKey=T.keyOf(profile.name,profile.grade);
     const gk=T.norm(profile.grade), rk=(b)=>b.id+'|'+gk;
     let sel=0, cache=await readCache(), live=null;   // live = آخر رد من السيرفر في الجلسة دي (null = لسه/تعذّر)
     const rowsFor=(b)=>live&&Array.isArray(live[rk(b)])?live[rk(b)]:(Array.isArray(cache.rows[rk(b)])?cache.rows[rk(b)]:null);
     let open=false, genders=await G.cached();
+    const avatars=(rows)=>{ if(rows&&box.querySelectorAll) for(const r of rows){   // (v9.533) أفاتار حسب النوع
+      const g=genders[T.keyOf(r.name,r.grade)], c=g&&box.querySelectorAll('.t3-r'+r.pos)[0];
+      if(c) c.classList.add(g==='بنت'?'t3-girl':'t3-boy');
+    } };
     const paintIdle=()=>{
       hide();
+      const rows=prev&&rowsFor(prev);   // (v9.556) أوائل آخر سفر لحد ما الجديد يفتح
+      if(rows&&rows.length){
+        box.style.display='';
+        box.innerHTML='<div class="t3-sec">🏆 أوائل آخر سفر — '+esc(prev.title)+'</div>'+T.podiumHtml(rows,{opened:prev.opened,meKey,esc});
+        avatars(rows);
+      }
       if(!pbox) return;
       const nx=LG.bannerLines(T.adapt(books,AC),AC.now())[0];
       pbox.classList.toggle('open',allOpen);
@@ -52,10 +64,7 @@ export async function mountTop3(box,{profile,books,attempts,pbox,failed=false}){
       box.innerHTML=T.chipsHtml(cur,sel,esc)+
         (pod?'<div class="t3-sec">🏆 الثلاثة الأوائل — '+esc(b.title)+'</div>'+pod:'')+
         (pbox?'':'<div class="t3-sec">📊 تقدمي — '+esc(b.title)+'</div><div class="t3-prog">'+T.progressHtml({name:profile.name,title:b.title,n:b.n,items,rank:rows?T.myRank(rows,meKey):-1,esc})+'</div>');
-      if(rows&&box.querySelectorAll) for(const r of rows){   // (v9.533) أفاتار حسب النوع
-        const g=genders[T.keyOf(r.name,r.grade)], c=g&&box.querySelectorAll('.t3-r'+r.pos)[0];
-        if(c) c.classList.add(g==='بنت'?'t3-girl':'t3-boy');
-      }
+      avatars(rows);
       if(pbox){   // (v9.532) دائرة السفر الجاري + شبكة الإصحاحات المطوية
         const n=b.n, done=Object.keys(items).filter((k)=>k>=1&&k<=n).length, pc=n?Math.min(100,Math.round(done*100/n)):0;
         pbox.classList.toggle('open',open);
@@ -70,14 +79,14 @@ export async function mountTop3(box,{profile,books,attempts,pbox,failed=false}){
     paint();
     // (v9.546.1) أحدث مواعيد الفتح/القفل من السيرفر، وبعدها نعيد الحساب والرسم (أوفلاين: يفضل الكاش)
     let timer;
-    const fresher=AC.refresh().then((ok)=>{ if(ok&&box.isConnected!==false){ cur=T.currentBooks(books,AC,LG,AC.now()); paint(); } }).catch(()=>{});
+    const fresher=AC.refresh().then((ok)=>{ if(ok&&box.isConnected!==false){ cur=T.currentBooks(books,AC,LG,AC.now()); prev=T.lastEnded(books,AC,LG,stats); paint(); } }).catch(()=>{});
     await Promise.race([fresher,new Promise((r)=>{ timer=setTimeout(r,WAIT_MS); })]);
     clearTimeout(timer);
-    if(!cur.length) return;
-    const loadG=async()=>{ const g=await G.fetchGenders(cur.map((b)=>b.id),T.keyOf,profile.grade); if(g&&box.isConnected!==false){ genders=g; paint(); } };
+    if(!shown().length) return;
+    const loadG=async()=>{ const g=await G.fetchGenders(shown().map((b)=>b.id),T.keyOf,profile.grade); if(g&&box.isConnected!==false){ genders=g; paint(); } };
     // تحديث من السيرفر في الخلفية (مرة واحدة لكل فتح للصفحة). الفشل بيسيب الكاش زي ما هو.
     if(typeof SY.top3Fetch==='function'){
-      const fresh0=await SY.top3Fetch(cur.map((b)=>b.id),profile.grade).catch(()=>null);
+      const fresh0=await SY.top3Fetch(shown().map((b)=>b.id),profile.grade).catch(()=>null);
       const fresh=fresh0&&typeof fresh0==='object'?Object.fromEntries(Object.entries(fresh0).map(([k,v])=>[k+'|'+gk,v])):fresh0;   // (v9.544) نفس مفتاح الكاش
       if(fresh===false&&box.isConnected!==false){   // الدالة اتشالت من السيرفر (رجوع/لسه ما اتشغّلتش): امسح الكاش القديم عشان أسماء قديمة ما تفضلش ظاهرة
         cache={at:0,rows:{}}; live=null; try{ await db.set(KEY,cache); }catch(e){}
