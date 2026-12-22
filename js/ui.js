@@ -1,15 +1,17 @@
 // واجهة الهيكل: النجوم، الثيم (داكن/فاتح)، القائمة الجانبية، عنوان القسم. لا علاقة له بالبيانات.
 const $=(s)=>document.querySelector(s);
-const THEME_COLOR={dark:'#08090B',light:'#F4F7FB'};
+const THEME_COLOR={light:'#F7F1E3',dark:'#050A18',blue:'#EAF2FC'};
+const NEXT={light:'dark',dark:'blue',blue:'light'};
+const NEXT_UI={light:['🌙','الوضع الكحلي'],dark:['🔵','الوضع الأزرق'],blue:['☀️','الوضع الكريمي']};
 
 // ── الثيم: المفتاح 'theme' مشترك مع صفحات iframe (نفس الـorigin) ──
-export function getTheme(){ return document.documentElement.dataset.theme==='light'?'light':'dark'; }
+export function getTheme(){ const t=document.documentElement.dataset.theme; return NEXT[t]?t:'dark'; }
 export function setTheme(t){
-  t=t==='light'?'light':'dark';
+  t=NEXT[t]?t:'dark';
   document.documentElement.dataset.theme=t;
   try{ localStorage.setItem('theme',t); }catch(e){}
   const m=document.querySelector('meta[name=theme-color]'); if(m) m.content=THEME_COLOR[t];
-  const b=$('#themeBtn'); if(b){ b.textContent=t==='light'?'🌙':'☀️'; b.setAttribute('aria-label',t==='light'?'الوضع الداكن':'الوضع الفاتح'); }
+  const b=$('#themeBtn'); if(b){ b.textContent=NEXT_UI[t][0]; b.setAttribute('aria-label',NEXT_UI[t][1]); }
   // أعلم الصفحات المضمّنة (iframe) بالتغيير
   document.querySelectorAll('iframe').forEach(f=>{ try{ f.contentDocument.documentElement.dataset.theme=t; }catch(e){} });
 }
@@ -62,7 +64,7 @@ function stars(){
 
 export function initUI(){
   setTheme(getTheme());
-  $('#themeBtn').onclick=()=>{ setTheme(getTheme()==='dark'?'light':'dark'); dispatchEvent(new Event('lawha:theme')); };
+  $('#themeBtn').onclick=()=>{ setTheme(NEXT[getTheme()]); dispatchEvent(new Event('lawha:theme')); };
   $('#sidebarToggleBtn').onclick=openSidebar; { const rb=$('#railBtn'); if(rb) rb.onclick=openSidebar; }
   $('#sbClose').onclick=closeSidebar; $('#sbOverlay').onclick=closeSidebar;
   addEventListener('keydown',e=>{ if(e.key==='Escape') closeSidebar(); });
