@@ -60,19 +60,19 @@ button.mc-mini{width:auto;margin:0;padding:6px 12px;font-size:12.5px;background:
 .mc-log-act button.mc-mini{flex:1;}
 button.mc-mini.danger{color:#ff9d9d;border-color:rgba(220,38,38,0.4);}
 </style>
-<script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')==='light'?'light':'dark';}catch(e){document.documentElement.dataset.theme='dark';}</script>
+<script>try{document.documentElement.dataset.theme=({light:'light',blue:'blue'})[localStorage.getItem('theme')]||'dark';}catch(e){document.documentElement.dataset.theme='dark';}</script>
 <style id="unified-skin-v84">
 /* الثيم الموحّد (من لوحة التميز v4) — يخص واجهة الأداة فقط، لا قوالب الامتحانات المولّدة */
 :root{--bg:#08090B;--bg-2:#141519;--bg-3:#1C1D23;--line:rgba(255,255,255,.09);--line-2:rgba(255,255,255,.16);--ink:#F1F2F4;--ink-2:#8B8C94;
   --gold:#E8C468;--gold-2:#F2D98C;--gold-dim:#B8863B;--teal:#34D8A6;--rust:#F27C8D;--blue:#5FD3FF;--orange:#F2B563;
   --shadow-sm:0 1px 2px rgba(0,0,0,.35),0 2px 12px rgba(0,0,0,.32);--radius:16px;--radius-lg:22px;
   --deep:var(--bg);--mid:var(--bg-3);--card:var(--bg-2);--white:var(--ink);--gold-light:var(--gold-2);--ok:var(--teal);--err:var(--rust)}
-[data-theme=light]{--bg:#F4F7FB;--bg-2:#FFFFFF;--bg-3:#EEF2F8;--line:#E3E9F2;--line-2:#D2DBE8;--ink:#101827;--ink-2:#5B6B84;
+:is([data-theme=light],[data-theme=blue]){--bg:#F4F7FB;--bg-2:#FFFFFF;--bg-3:#EEF2F8;--line:#E3E9F2;--line-2:#D2DBE8;--ink:#101827;--ink-2:#5B6B84;
   --gold:#C6961F;--gold-2:#E0AC3A;--gold-dim:#A87612;--teal:#059669;--rust:#DC2626;--blue:#0EA5E9;--orange:#C2760C;--shadow-sm:0 2px 10px rgba(30,41,59,.07)}
 html,body{background:var(--bg)!important;color:var(--ink)!important;font-family:'Tajawal','Cairo',sans-serif!important}
 h1{font-family:'Cairo',sans-serif;color:var(--gold)!important;font-weight:700}
 .sub,.stat,.divider{color:var(--ink-2)!important}.stat b,.mc-row b,.mc-code,.mc-log-h{color:var(--gold-2)!important}
-[data-theme=light] .stat b,[data-theme=light] .mc-row b,[data-theme=light] .mc-code,[data-theme=light] .mc-log-h{color:var(--gold-dim)!important}
+:is([data-theme=light],[data-theme=blue]) .stat b,:is([data-theme=light],[data-theme=blue]) .mc-row b,:is([data-theme=light],[data-theme=blue]) .mc-code,:is([data-theme=light],[data-theme=blue]) .mc-log-h{color:var(--gold-dim)!important}
 .panel,.mc-log-card{background:linear-gradient(160deg,var(--bg-2) 0%,var(--bg-3) 100%)!important;border:1px solid var(--line)!important;border-radius:var(--radius-lg)!important;box-shadow:var(--shadow-sm)}
 label{color:var(--ink-2)!important;font-family:'Cairo',sans-serif;font-weight:600}
 textarea,input[type=number],input[type=datetime-local],input[type=time],input[type=text].mc-search{background:var(--bg-3)!important;border:1px solid var(--line)!important;color:var(--ink)!important;border-radius:10px!important;outline:none}

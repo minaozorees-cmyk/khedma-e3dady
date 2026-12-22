@@ -485,7 +485,7 @@
   .unsolved-gr{color:var(--text2);white-space:nowrap}
 </style>
 <!-- unified skin v8.4: منقول من لوحة التميز v4 -->
-<script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')==='light'?'light':'dark';}catch(e){document.documentElement.dataset.theme='dark';}</script>
+<script>try{document.documentElement.dataset.theme=({light:'light',blue:'blue'})[localStorage.getItem('theme')]||'dark';}catch(e){document.documentElement.dataset.theme='dark';}</script>
 <style id="unified-skin-from-malawy-v85">
 /* ══ UNIFIED SKIN — ملوى شرق الموحّد v85 (مطبّق على لوحة التميز) ══ */
 :root{
@@ -505,7 +505,7 @@
   /* ربط متغيرات اللوحة الأصلية بالثيم الجديد */
   --bg2:var(--bg-2);--bg3:var(--bg-3);--green:var(--teal);--red:var(--rust);--yellow:var(--orange);
 }
-[data-theme=light]{
+:is([data-theme=light],[data-theme=blue]){
   --bg:#F4F7FB;--bg-2:#FFFFFF;--bg-3:#EEF2F8;
   --line:#E3E9F2;--line-2:#D2DBE8;
   --ink:#101827;--ink-2:#5B6B84;
@@ -525,12 +525,12 @@ h1,h2,h3,h4,h5,.cairo{font-family:'Cairo',sans-serif!important;}
 
 /* الهيدر */
 header{position:relative!important;padding:18px 20px!important;background:linear-gradient(135deg,#070B14 0%,#0E1524 55%,#070B14 100%)!important;border-bottom:1px solid var(--line)!important;box-shadow:var(--shadow-md)!important;text-align:right!important;}
-[data-theme=light] header{background:linear-gradient(135deg,#F8FAFD 0%,#EEF2F8 55%,#F8FAFD 100%)!important;}
+:is([data-theme=light],[data-theme=blue]) header{background:linear-gradient(135deg,#F8FAFD 0%,#EEF2F8 55%,#F8FAFD 100%)!important;}
 header h1{font-size:20px!important;font-weight:700!important;color:#fff!important;line-height:1.25!important;margin:0 0 4px!important;text-shadow:none!important;display:block!important;font-family:'Cairo',sans-serif!important;}
-[data-theme=light] header h1{color:var(--ink)!important;}
+:is([data-theme=light],[data-theme=blue]) header h1{color:var(--ink)!important;}
 header h1 span{color:var(--gold-2);}
 header p{font-size:12px!important;color:#9AA3B5!important;margin:0!important;font-weight:500!important;display:block!important;text-shadow:none!important;}
-[data-theme=light] header p{color:var(--ink-2)!important;}
+:is([data-theme=light],[data-theme=blue]) header p{color:var(--ink-2)!important;}
 header .hdr-edit-btn{display:inline-flex!important;align-items:center;gap:4px;background:rgba(232,196,104,.14)!important;color:var(--gold-2)!important;border:1px solid rgba(232,196,104,.4)!important;border-radius:8px!important;padding:3px 10px!important;font-size:11px!important;font-weight:700!important;cursor:pointer!important;margin:0 4px!important;transition:all .2s;font-family:'Cairo',sans-serif!important;text-shadow:none!important;}
 header .hdr-edit-btn:hover{background:rgba(232,196,104,.28)!important;transform:translateY(-1px);}
 
@@ -555,7 +555,7 @@ header .hdr-edit-btn:hover{background:rgba(232,196,104,.28)!important;transform:
 .sidebar .sb-item,.sidebar .sb-item.main-tab-btn{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:9px;font-family:'Cairo',sans-serif;font-size:14px;font-weight:600;cursor:pointer;border:none;border-right:3px solid transparent;background:transparent;text-align:right;color:var(--ink-2);box-shadow:none;transition:all .18s;white-space:nowrap;margin-bottom:4px;width:100%;}
 .sidebar .sb-item:hover{color:var(--ink);background:var(--bg-3);}
 .sidebar .sb-item.active,.sidebar .sb-item.main-tab-btn.active{background:linear-gradient(90deg,rgba(232,196,104,.16),rgba(232,196,104,.05));border-right-color:var(--gold);color:var(--gold-2);font-weight:700;box-shadow:inset 3px 0 0 0 var(--gold),0 0 18px rgba(232,196,104,.10);}
-[data-theme=light] .sidebar .sb-item.active{color:var(--gold-dim);}
+:is([data-theme=light],[data-theme=blue]) .sidebar .sb-item.active{color:var(--gold-dim);}
 
 .main-tabs-bar{display:none!important;}
 .main-tab-panel{padding:16px!important;}
@@ -975,7 +975,7 @@ body .btn-row .btn-manual,body .btn-row .btn-clear-input{flex:1 1 calc(50% - 5px
    ألوان بمتغيّرات الثيم (--bg-2/--bg-3/--line/--ink/--gold/--teal/--orange/--rust) للغامق والفاتح.
    الحركة كلها جوه prefers-reduced-motion:no-preference. مفيش خطوط خارجية ولا localStorage. */
 #panel-live{--ab-sh-d:rgba(0,0,0,.45);--ab-sh-l:rgba(120,150,210,.07)}
-[data-theme=light] #panel-live{--ab-sh-d:rgba(30,41,59,.14);--ab-sh-l:rgba(255,255,255,.95)}
+:is([data-theme=light],[data-theme=blue]) #panel-live{--ab-sh-d:rgba(30,41,59,.14);--ab-sh-l:rgba(255,255,255,.95)}
 #panel-live [hidden]{display:none!important}
 
 /* ── سطر الحالة + البيل ── */
@@ -1033,7 +1033,7 @@ body .btn-row .btn-manual,body .btn-row .btn-clear-input{flex:1 1 calc(50% - 5px
 #panel-live .ab-vl.ab-core{stroke-width:2.5;stroke:var(--ink);opacity:.55}
 #panel-live .ab-gnum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;direction:ltr}
 #panel-live .ab-gnum b{font-size:1.9rem;font-weight:800;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
-html:not([data-theme=light]) #panel-live .ab-gnum b{text-shadow:0 0 10px var(--gc)}
+html:not([data-theme=light]):not([data-theme=blue]) #panel-live .ab-gnum b{text-shadow:0 0 10px var(--gc)}
 #panel-live .ab-gnum span{font-size:.85rem;font-weight:700;color:var(--gc);margin-inline-start:2px;align-self:center}
 #panel-live .ab-ginfo{min-width:0;flex:1}
 #panel-live .ab-ginfo h3{margin:0 0 .2rem;font-size:1rem;font-weight:800;color:var(--ink)}
