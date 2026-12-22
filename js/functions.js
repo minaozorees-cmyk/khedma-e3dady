@@ -4,7 +4,7 @@
 // الافتراضي (لو دوالك اتنشرت بنفس الأسماء): ما تغيّرش حاجة.
 export const FN = {
   'restore': 'clever-function', // (v9.545) الاسم المعروض في الداشبورد "restore" لكن الـslug الحقيقي للرابط "clever-function" (Supabase ما بيغيّرش الـslug لما تغيّر الاسم المعروض)
-  'reset-password': 'reset-password',
+  'reset-password': 'dynamic-handler', // (v9.558) الـslug الحقيقي للرابط
   'staff-admin': 'staff-admin',
   'push-send': 'push-send',          // (v9.45) الإشعارات الفعلية
   'name-check': 'name-check',        // (v9.525) بوابة التسجيل المكرر (نفس الاسم+الصف) بموافقة المالك
