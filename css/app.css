@@ -264,7 +264,12 @@ body.has-rail .sidebar.rail:not(.open) nav#nav .nav-grp span{display:none}
 /* v9.29: إخفاء الهيدر عند النزول (موبايل) */
 @media(max-width:900px){
   header,.topbar{max-height:160px;overflow:hidden;transition:max-height .28s ease,padding .28s ease,opacity .2s ease,border-width .28s ease}
-  body.hdr-hide header,body.hdr-hide .topbar{max-height:0;padding-top:0;padding-bottom:0;opacity:0;border-width:0;box-shadow:none;pointer-events:none}
+  body.hdr-hide:not(.hdr-banner-on) header,body.hdr-hide .topbar{max-height:0;padding-top:0;padding-bottom:0;opacity:0;border-width:0;box-shadow:none;pointer-events:none}
+  /* v9.562: تلاشي تدريجي لصورة الرأس حسب مقدار السحب (--hp من 0 إلى 1) */
+  body.hdr-banner-on:not(.stu-map):not(.hdr-banner-off) header{transition:none;
+    max-height:calc(min(50vw,220px) * (1 - var(--hp,0)));opacity:calc(1 - var(--hp,0));
+    padding-top:calc(16px * (1 - var(--hp,0)));padding-bottom:calc(16px * (1 - var(--hp,0)));
+    border-bottom-width:calc(1px * (1 - var(--hp,0)))}
   body.hdr-hide #welcome{top:calc(10px + env(safe-area-inset-top))}
 }
 @media(prefers-reduced-motion:reduce){header,.topbar{transition:none!important}}
