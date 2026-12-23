@@ -84,7 +84,21 @@ function autoHideHeader(){
   const set=h=>{ if(h===hidden) return; hidden=h; document.body.classList.toggle('hdr-hide',h); lock=Date.now()+400; };
   // (v9.481) حدث lawha:keep-header (من شاشة الامتحان عند «التالي»): يمدّ فترة القفل فيتجاهل سكرول الرجوع للأول ولا يظهر الهيدر
   addEventListener('lawha:keep-header',e=>{ const ms=Math.min(3000,Math.max(0,Number(e&&e.detail)||800)); lock=Math.max(lock,Date.now()+ms); });
+  // (v9.562) صورة الرأس تتلاشى تدريجياً مع السحب بدل الاختفاء المفاجئ
+  let hp=0; const prevY=new WeakMap();
+  const paint=v=>{ hp=v; document.body.style.setProperty('--hp',v.toFixed(3)); };
+  const fade=el=>{
+    const y=el.scrollTop||0, d=y-(prevY.get(el)||0); prevY.set(el,y);
+    if(!mq.matches){ paint(0); return; }
+    if(y<=0){ paint(0); return; }
+    if(Date.now()<lock) return;
+    const h=Math.min(innerWidth/2,220), max=el.scrollHeight-el.clientHeight;
+    if(max+h*hp<h*2) { paint(0); return; }   // صفحة قصيرة: الصورة تفضل مكانها
+    if(d<0&&y>=max-1) return;                // تصحيح المتصفح عند آخر الصفحة، مش سحب من المستخدم
+    paint(Math.min(1,Math.max(0,hp+d/(h*1.4))));
+  };
   main.addEventListener('scroll',()=>{
+    fade(main);
     const y=main.scrollTop;
     if(!mq.matches){ set(false); last=y; return; }
     if(Date.now()<lock){ last=y; return; }
@@ -100,6 +114,7 @@ function autoHideHeader(){
       const d=f.contentDocument; if(!d||d.__hh) return; d.__hh=1;
       d.addEventListener('scroll',e=>{
         if(!mq.matches) return; const el=e.target===d?d.scrollingElement:e.target; if(!el) return;
+        fade(el);
         const y=el.scrollTop||0, p=lastOf.get(el)||0, dd=y-p;
         if(Date.now()<lock){ lastOf.set(el,y); return; }
         if(y<=40) set(false); else if(dd>10) set(true); else if(dd<-10) set(false);
@@ -107,7 +122,8 @@ function autoHideHeader(){
       },{capture:true,passive:true});
     }catch(x){} }; f.addEventListener('load',go); go(); };
   new MutationObserver(ms=>{ for(const m of ms) m.addedNodes.forEach(n=>{ if(n.tagName==='IFRAME') hook(n); }); }).observe(main,{childList:true});
-  addEventListener('hashchange',()=>{ set(false); last=0; });
+  addEventListener('hashchange',()=>{ set(false); last=0; paint(0); prevY.delete(main); });
+  mq.addEventListener&&mq.addEventListener('change',()=>paint(0));
   mq.addEventListener&&mq.addEventListener('change',()=>set(false));
   const sb=document.getElementById('sidebar');
   if(sb) new MutationObserver(()=>{ if(sb.classList.contains('open')) set(false); }).observe(sb,{attributes:true,attributeFilter:['class']});
