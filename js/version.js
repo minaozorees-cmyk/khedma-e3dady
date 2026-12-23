@@ -49,4 +49,4 @@
 // v9.553: أكواد الإصحاحات — «📋 نسخ نطاق» (من/إلى ← رسالة واحدة) و«🔄 تحديث كل الأكواد» بتأكيد (modules/owner/access.js)؛ محفظة الكوبونات — شرائح أسباب جاهزة (إضافة/هدية/رحلة) + خانة «🙈 إخفاء الملاحظة عن المخدوم» + عرض «ملاحظة: …» للمخدوم (modules/owner/wallet.js + modules/me/wallet.js + coupon_wallet.sql اشغّله من جديد: عمود hidden + p_hidden + my_coupon_balance ترجّع reason)
 // v9.559: إصلاح — «تعذّر تحميل الخدام» في «حسابات الطاقم»: الـEdge Function "staff-admin" اسمها المعروض مختلف عن الـslug الحقيقي للرابط (clever-service)، فكل الطلبات كانت بترجع 404 (js/functions.js فقط). بكده سلسلة الدوال كلها مظبوطة.
 // v9.560: ثلاثة أوضاع ألوان (كريمي/كحلي/أزرق)؛ «حسابي» ثابتة
-export const APP_VERSION='v9.562';
+export const APP_VERSION='v9.563';
