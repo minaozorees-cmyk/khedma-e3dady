@@ -1,17 +1,17 @@
 /* ══ الثيم الموحّد — منقول من لوحة التميز v4 (ملوى شرق الموحّد v85) ══
    داكن افتراضياً + فاتح عبر data-theme="light" (المفتاح localStorage 'theme' مشترك مع صفحات iframe) */
 :root{
-  --bg:#050A18;--bg-2:#102048;--bg-3:#1A315B;
+  --bg:#080F20;--bg-2:#14315F;--bg-3:#1B3D72;
   --line:rgba(255,255,255,.14);--line-2:rgba(255,255,255,.22);
   --ink:#F4F6FA;--ink-2:#AAB5C8;
-  --gold:#E8C468;--gold-2:#F2D98C;--gold-dim:#B8863B;
-  --teal:#36C49A;--rust:#F07171;--purple:#A78BFA;--blue:#5FD3FF;--orange:#F2B563;
+  --gold:#E8C96A;--gold-2:#F2D98C;--gold-dim:#B8863B;
+  --teal:#39BFA6;--rust:#F07171;--purple:#A78BFA;--blue:#5FD3FF;--orange:#F2B563;
   --radius:16px;--radius-lg:22px;
   --shadow-sm:0 1px 2px rgba(0,0,0,.35),0 2px 12px rgba(0,0,0,.32);
   --shadow-md:0 4px 10px rgba(0,0,0,.36),0 12px 28px rgba(0,0,0,.36);
   --shadow-lg:0 10px 22px rgba(0,0,0,.4),0 24px 48px rgba(0,0,0,.42);
   --shadow-gold:0 0 0 1px rgba(232,196,104,.16),0 6px 18px rgba(232,196,104,.08);
-  --hdr:linear-gradient(135deg,#050A18 0%,#102048 55%,#050A18 100%);
+  --hdr:linear-gradient(135deg,#080F20 0%,#14315F 55%,#080F20 100%);
   --on-gold:#1a1405;
   /* أسماء قديمة لا تزال تستعملها بعض الوحدات */
   --deep:var(--bg);--mid:var(--bg-3);--card:var(--bg-2);--white:var(--ink);--gold-light:var(--gold-2);--err:var(--rust);
@@ -22,9 +22,9 @@
   --ink:#2A2418;--ink-2:#746B5C;
   --gold:#8A6410;--gold-2:#946C14;--gold-dim:#8A6410;--on-gold:#fff;
   --teal:#1B735C;--rust:#B03E38;--orange:#8F570A;--blue:#0B6E99;--purple:#6D35C9;
-  --shadow-sm:0 2px 10px rgba(30,41,59,.07);
-  --shadow-md:0 10px 26px rgba(30,41,59,.10);
-  --shadow-lg:0 20px 44px rgba(30,41,59,.14);
+  --shadow-sm:0 2px 10px rgba(52,120,212,0.1);
+  --shadow-md:0 8px 24px rgba(52,120,212,0.16);
+  --shadow-lg:0 18px 40px rgba(52,120,212,0.2);
   --shadow-gold:0 6px 16px rgba(30,41,59,.14);
   --hdr:linear-gradient(135deg,#FFFBF2 0%,#EDE4D2 55%,#FFFBF2 100%);
  }
@@ -34,9 +34,9 @@
   --ink:#17324D;--ink-2:#4A6580;
   --gold:#2469A6;--gold-2:#2875B5;--gold-dim:#2469A6;--on-gold:#fff;
   --teal:#1B735C;--rust:#B03E38;--orange:#8F570A;--blue:#0B6E99;--purple:#6D35C9;
-  --shadow-sm:0 2px 10px rgba(30,41,59,.07);
-  --shadow-md:0 10px 26px rgba(30,41,59,.10);
-  --shadow-lg:0 20px 44px rgba(30,41,59,.14);
+  --shadow-sm:0 2px 10px rgba(52,120,212,0.1);
+  --shadow-md:0 8px 24px rgba(52,120,212,0.16);
+  --shadow-lg:0 18px 40px rgba(52,120,212,0.2);
   --shadow-gold:0 6px 16px rgba(30,41,59,.14);
   --hdr:linear-gradient(135deg,#FFFFFF 0%,#D5E5F8 55%,#FFFFFF 100%);
  }
@@ -1000,6 +1000,16 @@ body:has(.gate.me) #bbar a.on{color:#F2D98C}
 #cp-toast{position:fixed;left:50%;transform:translateX(-50%);z-index:1300;max-width:min(92vw,420px);padding:9px 16px;border-radius:999px;background:#000;color:var(--gold-2,#F2D98C);border:1px solid rgba(232,196,104,.5);font:700 13px/1.4 'Cairo',sans-serif;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.45)}
 @media(prefers-reduced-motion:reduce){.cp-badge.pop,#cp-plus.go,#cp-pop .cp-pop-in{animation:none!important}#cp-pop{transition:none}}
 
+/* v9.561: الأزرق الملكي للأزرار وحقل البحث في الكحلي */
+[data-theme=dark] .btn:not(.sec):where(:not(.me *)) { background:linear-gradient(#3478D4,#2A66BC);color:#fff;box-shadow:var(--shadow-md) }
+[data-theme=dark] input[type=search]:where(:not(.me *)):focus { border-color:#3478D4;box-shadow:0 0 0 3px rgba(52,120,212,.35) }
+[data-theme=dark] .t3-chip.on:where(:not(.me *)) { box-shadow:0 0 14px rgba(52,120,212,.55) }
+/* v9.561: كروت وحقول بحث أزرق ملكي (كحلي فقط، بدون blur) */
+[data-theme=dark] :is(.card,.card2,.st,.t3-card,.t3-empty,.t3-prog,.wg-card):where(:not(.me *)) {
+  background:linear-gradient(135deg,rgba(37,99,235,.45),rgba(15,39,92,.62)),#080F20;
+  border:1px solid rgba(255,255,255,.2);
+  box-shadow:0 16px 32px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.28) }
+[data-theme=dark] input[type=search]:where(:not(.me *)) { border-color:#3478D4 }
 /* v9.560: «حسابي» ثابتة على ألوان v9.559 في كل الأوضاع */
 .me, body:has(.gate.me) #bbar { --bg:#08090B;--bg-2:#141519;--bg-3:#1C1D23; --line:rgba(255,255,255,.09);--line-2:rgba(255,255,255,.16); --ink:#F1F2F4;--ink-2:#8B8C94; --gold:#E8C468;--gold-2:#F2D98C;--gold-dim:#B8863B; --teal:#34D8A6;--rust:#F27C8D;--purple:#A78BFA;--blue:#5FD3FF;--orange:#F2B563; --radius:16px;--radius-lg:22px; --shadow-sm:0 1px 2px rgba(0,0,0,.35),0 2px 12px rgba(0,0,0,.32); --shadow-md:0 4px 10px rgba(0,0,0,.36),0 12px 28px rgba(0,0,0,.36); --shadow-lg:0 10px 22px rgba(0,0,0,.4),0 24px 48px rgba(0,0,0,.42); --shadow-gold:0 0 0 1px rgba(232,196,104,.16),0 6px 18px rgba(232,196,104,.08); --hdr:linear-gradient(135deg,#070B14 0%,#0E1524 55%,#070B14 100%); --on-gold:#1a1405; --deep:var(--bg);--mid:var(--bg-3);--card:var(--bg-2);--white:var(--ink);--gold-light:var(--gold-2);--err:var(--rust); }
 body:has(.gate.me) #bbar { color:var(--ink) }
