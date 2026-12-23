@@ -1,6 +1,6 @@
 // واجهة الهيكل: النجوم، الثيم (داكن/فاتح)، القائمة الجانبية، عنوان القسم. لا علاقة له بالبيانات.
 const $=(s)=>document.querySelector(s);
-const THEME_COLOR={light:'#F7F1E3',dark:'#050A18',blue:'#EAF2FC'};
+const THEME_COLOR={light:'#F7F1E3',dark:'#080F20',blue:'#EAF2FC'};
 const NEXT={light:'dark',dark:'blue',blue:'light'};
 const NEXT_UI={light:['🌙','الوضع الكحلي'],dark:['🔵','الوضع الأزرق'],blue:['☀️','الوضع الكريمي']};
 
