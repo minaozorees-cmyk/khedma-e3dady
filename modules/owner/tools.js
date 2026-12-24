@@ -1,6 +1,7 @@
 // أدوات المالك (v9.6): نسخة احتياطية كاملة + ترقية الصفوف آخر السنة + (v9.24) زر تنشيط Supabase يدوياً. للمالك فقط (الحماية الفعلية: RLS + promote_grades).
 import {api,all,errMsg,fmt,dayDiff,SB} from '../../js/sapi.js';
 import {esc} from '../../js/consts.js';
+import {ICON_SET,en as glEn} from '../me/goals.js';   // (v9.564) «أهدافي»: نفس قائمة الأيقونات المسموحة
 const GR=['الأول الإعدادي','الثاني الإعدادي','الثالث الإعدادي'];
 const TABLES=[['profiles','id'],['results','id'],['sessions','id'],['book_opens','id'],['books','id'],['messages','id'],['message_targets','message_id,profile_id'],['message_reads','message_id,profile_id'],
   ['meetings','id'],['attendance','meeting_id,profile_id'],['followups','id'],['requests','id'],['audit_log','id'],['app_meta','key']];
@@ -15,9 +16,22 @@ const toCsv=(cols,rows)=>'\uFEFF'+[cols.map(c=>c[1]).join(','),...rows.map(r=>co
 const stamp=()=>new Date().toISOString().slice(0,10);
 
 const BANNER_DEFAULT='img/me/scene-header.webp';   // (v9.552) نفس صورة «حسابي» — تناسق الهوية
+const GL_ICON_LABEL={gift:'🎁 هدية',star:'⭐ نجمة',trophy:'🏆 كأس',crown:'👑 تاج',chest:'🧰 صندوق',laurel:'🌿 إكليل',target:'🎯 هدف','book-journey':'📘 كتاب'};   // (v9.564)
+function glListHtml(gifts){   // (v9.564) صف تعديل لكل هدية: العنوان/الكوبونات/الأيقونة/الكمية/التفعيل + حفظ/حذف
+  if(!gifts.length) return '<p class="hint">لسه مفيش هدايا مضافة.</p>';
+  return [...gifts].sort((a,b)=>a.coupons-b.coupons).map(g=>`
+    <div class="row gl-row" data-gid="${esc(g.id)}" style="display:block;margin-bottom:10px">
+      <div class="fld"><label>اسم الهدية</label><input class="glt" value="${esc(g.title)}" maxlength="80"></div>
+      <div class="fld"><label>الكوبونات</label><input class="glc" type="number" min="1" step="1" dir="ltr" value="${g.coupons}"></div>
+      <div class="fld"><label>الأيقونة</label><select class="gli">${ICON_SET.map(k=>`<option value="${k}" ${k===g.icon?'selected':''}>${esc(GL_ICON_LABEL[k]||k)}</option>`).join('')}</select></div>
+      <div class="fld"><label>الكمية (فاضي = غير محدودة)</label><input class="gls" type="number" min="0" step="1" dir="ltr" value="${g.stock==null?'':g.stock}"></div>
+      <label style="display:flex;align-items:center;gap:8px;margin:6px 0"><input class="gla" type="checkbox" ${g.active!==false?'checked':''}> ظاهرة للمخدومين</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" style="${SB}" data-a="glSaveGift">حفظ</button><button class="x" style="${SB}" data-a="glDelGift">🗑️ حذف نهائي</button></div>
+    </div>`).join('');
+}
 export async function mount(el,{role}={}){
   if(role!=='owner'){ el.innerHTML='<div class="ph">هذه الصفحة للمالك فقط.</div>'; return; }
-  const S={profiles:[],last:'',busy:false,banner:{url:'',enabled:false}};
+  const S={profiles:[],last:'',busy:false,banner:{url:'',enabled:false},goals:{active:false,whatsapp:'',gifts:[]}};
   const root=document.createElement('div'); root.className='gate'; root.style.maxWidth='720px'; el.innerHTML=''; el.appendChild(root);
   const $=(s)=>root.querySelector(s), say=(t,bad)=>{ const m=$('#msg'); if(m) m.innerHTML=t?`<div class="${bad?'err':'hint'}">${esc(t)}</div>`:''; };
   const lbl=()=>{ const d=new Date(), y=d.getFullYear(); return d.getMonth()>=5?`${y}-${y+1}`:`${y-1}-${y}`; };   // السنة الدراسية المنتهية (تُعدَّل يدوياً)
@@ -38,6 +52,20 @@ export async function mount(el,{role}={}){
           <div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 14px;color:#fff;font-weight:700">📖 خدمة إعدادي</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="${SB}" data-a="bnrSave">حفظ</button><button class="btn sec" style="${SB}" data-a="bnrReset">رجوع للافتراضي</button></div></div>
+      <div class="card2"><b>🎯 أهدافي — خط الهدايا</b>
+        <p class="hint">كارت «أهدافي» في «حسابي» يفضل «قريباً» لحد ما تفعّله هنا. المرحلة الحالية: الهدايا فقط (مفيش مهمات تلقائية لسه).</p>
+        <label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="glOn" type="checkbox" ${S.goals.active?'checked':''}> «أهدافي» شغّالة أمام المخدومين</label>
+        <div class="fld"><label for="glWa">رقم واتساب المالك (لاستلام طلبات الهدايا)</label><input id="glWa" value="${esc(S.goals.whatsapp||'')}" maxlength="20" dir="ltr" placeholder="01xxxxxxxxx"></div>
+        <button class="btn" style="${SB}" data-a="glSaveSettings">حفظ</button>
+        <h4 style="margin:16px 0 6px">الهدايا على الخط (${glEn(S.goals.gifts.length)})</h4>
+        <div id="glList">${glListHtml(S.goals.gifts)}</div>
+        <h4 style="margin:16px 0 6px">إضافة هدية جديدة</h4>
+        <div class="fld"><label for="glNTitle">اسم الهدية</label><input id="glNTitle" maxlength="80"></div>
+        <div class="fld"><label for="glNCoupons">عدد الكوبونات المطلوب</label><input id="glNCoupons" type="number" min="1" step="1" dir="ltr"></div>
+        <div class="fld"><label for="glNIcon">الأيقونة (افتراضياً SVG جاهز؛ رفع صور حقيقية لاحقاً)</label><select id="glNIcon">${ICON_SET.map(k=>`<option value="${k}">${esc(GL_ICON_LABEL[k]||k)}</option>`).join('')}</select></div>
+        <div class="fld"><label for="glNStock">الكمية المتاحة (سيبها فاضية = غير محدودة)</label><input id="glNStock" type="number" min="0" step="1" dir="ltr"></div>
+        <div id="glErr" class="err"></div>
+        <button class="btn" style="${SB}" data-a="glAdd">إضافة الهدية</button></div>
       <div class="card2"><b>🟢 تنشيط Supabase (Keep-Alive)</b>
         <p class="hint">${lastKA()?'آخر طلب يدوي من الجهاز ده: '+fmt(lastKA()):'لم يُرسل طلب يدوي من الجهاز ده.'}</p>
         <p class="hint">بيبعت طلب قراءة خفيف عشان المشروع المجاني ما يتوقفش لو فضل ٧ أيام من غير نشاط. الـGitHub Action بيعمله تلقائياً كل ٣ أيام، والزر ده للتأكد أو للطوارئ.</p>
@@ -55,6 +83,7 @@ export async function mount(el,{role}={}){
       S.profiles=await all('/rest/v1/profiles?select=id,grade,deleted_at,archived_at&order=id.asc');
       const m=await api('/rest/v1/app_meta?select=value&key=eq.last_promotion'); S.last=(m&&m[0]&&m[0].value)||'';
       try{ const b=await api('/rest/v1/rpc/get_header_banner',{method:'POST',body:{}}); if(b) S.banner={url:b.url||'',enabled:!!b.enabled}; }catch(x){}   // (v9.552) فشل جلب البانر لا يوقف باقي الصفحة
+      try{ const g=await api('/rest/v1/rpc/owner_get_goals',{method:'POST',body:{}}); if(g) S.goals={active:!!g.active,whatsapp:g.whatsapp||'',gifts:Array.isArray(g.gifts)?g.gifts:[]}; }catch(x){}   // (v9.564) فشل جلب أهدافي لا يوقف باقي الصفحة
     }catch(e){ say(errMsg(e),true); }
     paint();
   }
@@ -112,6 +141,37 @@ export async function mount(el,{role}={}){
       if(!confirm('رجوع لصورة الهيدر الافتراضية؟')) return;
       await api('/rest/v1/rpc/set_header_banner',{method:'POST',body:{p_url:BANNER_DEFAULT,p_enabled:true}});
       S.banner={url:BANNER_DEFAULT,enabled:true}; say('تم الرجوع للافتراضي ✅'); paint();
+    },t);
+    // (v9.564) «أهدافي»
+    else if(a==='glSaveSettings') run(async()=>{
+      const active=$('#glOn').checked, wa=$('#glWa').value.trim();
+      const r=await api('/rest/v1/rpc/owner_save_goal_settings',{method:'POST',body:{p_active:active,p_whatsapp:wa}});
+      S.goals.active=!!(r&&r.active); S.goals.whatsapp=(r&&r.whatsapp)||''; say('تم الحفظ ✅'); paint();
+    },t);
+    else if(a==='glAdd') run(async()=>{
+      const err=$('#glErr'); err.textContent='';
+      const title=$('#glNTitle').value.trim(), coupons=parseInt($('#glNCoupons').value,10), icon=$('#glNIcon').value, stockRaw=$('#glNStock').value.trim();
+      if(!title){ err.textContent='اكتب اسم الهدية.'; return; }
+      if(!Number.isFinite(coupons)||coupons<1){ err.textContent='اكتب عدد كوبونات صحيح (١ أو أكتر).'; return; }
+      const stock=stockRaw===''?null:parseInt(stockRaw,10);
+      if(stock!=null&&(!Number.isFinite(stock)||stock<0)){ err.textContent='الكمية لازم تكون رقم ٠ أو أكتر، أو سيبها فاضية.'; return; }
+      const g=await api('/rest/v1/rpc/owner_save_goal_gift',{method:'POST',body:{p_id:null,p_title:title,p_icon:icon,p_coupons:coupons,p_stock:stock,p_active:true,p_sort:S.goals.gifts.length}});
+      S.goals.gifts.push(g); say('تمت إضافة الهدية ✅'); paint();
+    },t);
+    else if(a==='glSaveGift') run(async()=>{
+      const row=t.closest('.gl-row'), gid=row.dataset.gid;
+      const title=row.querySelector('.glt').value.trim(), coupons=parseInt(row.querySelector('.glc').value,10), icon=row.querySelector('.gli').value, active=row.querySelector('.gla').checked, stockRaw=row.querySelector('.gls').value.trim();
+      if(!title||!Number.isFinite(coupons)||coupons<1){ say('بيانات الهدية ناقصة أو غلط.',true); return; }
+      const stock=stockRaw===''?null:parseInt(stockRaw,10);
+      const cur=S.goals.gifts.find(x=>x.id===gid), sort=cur?cur.sort:0;
+      const g=await api('/rest/v1/rpc/owner_save_goal_gift',{method:'POST',body:{p_id:gid,p_title:title,p_icon:icon,p_coupons:coupons,p_stock:stock,p_active:active,p_sort:sort}});
+      S.goals.gifts=S.goals.gifts.map(x=>x.id===gid?g:x); say('تم الحفظ ✅'); paint();
+    },t);
+    else if(a==='glDelGift') run(async()=>{
+      const row=t.closest('.gl-row'), gid=row.dataset.gid, title=(S.goals.gifts.find(x=>x.id===gid)||{}).title||'';
+      if(!confirm(`حذف هدية «${title}» نهائياً من الخط؟`)) return;
+      await api('/rest/v1/rpc/owner_delete_goal_gift',{method:'POST',body:{p_id:gid}});
+      S.goals.gifts=S.goals.gifts.filter(x=>x.id!==gid); say('تم الحذف ✅'); paint();
     },t);
   });
   root.addEventListener('input',(e)=>{   // (v9.552) معاينة حيّة بلا حفظ
