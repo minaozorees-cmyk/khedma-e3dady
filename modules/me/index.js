@@ -17,6 +17,7 @@ import {esc} from '../../js/consts.js';
 import {APP_VERSION} from '../../js/version.js';   // (v9.497)
 import {mountTop3} from './top3.js';   // (v9.523) الثلاثة الأوائل + تقدمي
 import {mountCoupons} from './wallet.js';   // (v9.549) رصيد الكوبونات
+import {mountGoals} from './goals.js';   // (v9.564) «أهدافي»: خط الهدايا (لو المالك فعّلها)
 
 const ar=(v)=>D.n(v);
 const OPEN={};   // (v9.529) حالة طيّ المجموعات خارج الـDOM
@@ -83,6 +84,7 @@ export async function mount(el){
       <button type="button" class="me-go" data-go="${activeSession?'books':'library'}"><b>✝ لنصلي في رحلة معرفة كلمة الله</b><small>${goSub}</small></button>
     </div>
     ${late?`<div class="me-alert" role="alert"><span>⚠️ ${lb?'مضى أكثر من ١٤ يوماً على آخر نسخة احتياطية.':'لم تحفظ نسخة احتياطية بعد.'}</span><button type="button" data-open="backup">احفظ نسخة</button></div>`:''}
+    <details class="me-grp g-goals" id="g-goals" data-g="goals"${isOpen('goals',false)?' open':''}><summary><span class="t">🎯 أهدافي</span></summary><div class="bd" id="glBody"><p class="hint">قريباً — لسه خادمك ما فعّلهاش.</p></div></details>
     <details class="me-grp g-journey" id="g-journey" data-g="journey"${isOpen('journey',true)?' open':''}><summary>🧭 رحلتي</summary><div class="bd">
       <div class="me-card me-tre">${ic('chest','🎁','chest')}
         <div class="tx"><b>${ic('target','🗝️','ti')} رحلة الكنوز — قريباً</b><p>اكتشف المكافآت والمفاجآت في المرحلة الجاية.</p><div id="treasure"></div></div></div>
@@ -142,6 +144,7 @@ export async function mount(el){
   addEventListener('lawha:unread',el._meUn);
   mountTop3($('#t3box'),{profile:p,books,attempts,pbox:$('#t3pg'),failed:!bookData||(!books.length&&!!(bookData.problems&&bookData.problems.length||attempts.length))}).catch(()=>{});   // (v9.523) في الخلفية؛ أي فشل يخفي الكروت بس
   mountCoupons({profile:p,slot:$('#cpslot'),group:$('#g-coupons'),body:$('#cpbody'),icon:ic('gift','🎁','ic')}).catch(()=>{});   // (v9.549) في الخلفية
+  mountGoals({profile:p,slot:$('#glBody')}).catch(()=>{});   // (v9.564) في الخلفية؛ لو مش مفعّلة أو أوفلاين يفضل «قريباً» زي ما هو
   el.onclick=(e)=>{ const o=e.target.closest('[data-open]'); if(o){ const g=$('#g-'+o.dataset.open); if(g){ g.open=true; OPEN[o.dataset.open]=true; g.scrollIntoView({behavior:'smooth',block:'start'}); } return; } const t=e.target.closest('[data-go]'); if(t) location.hash='#/'+t.dataset.go; };   // (v9.529) data-open يفتح مجموعة بدون تغيير الـhash
   const doExport=(share)=>async()=>{ try{ await B.exportFile(share); msg('تم حفظ النسخة ✅'); }catch(e){ if(e&&e.name!=='AbortError') msg('تعذّر حفظ الملف'); } };
   $('#bx').onclick=doExport(false); const bs=$('#bs'); if(bs) bs.onclick=doExport(true);
