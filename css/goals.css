@@ -30,10 +30,15 @@
 .gl-tag.gl-soldout{background:rgba(255,0,80,.15);color:#FF8FA3;border:1px solid rgba(255,0,80,.35)}
 .gl-sub{color:#64748B!important}
 .gl-modal{position:fixed;inset:0;z-index:10000;background:rgba(4,7,13,.82);display:flex;align-items:center;justify-content:center;padding:18px}
+.gl-modal[hidden]{display:none}   /* (v9.565) display:flex كان بيلغي hidden فالمودال يظهر فاضي */
+.gl-overlay:has(.gl-modal:not([hidden])) .gl-head .gl-x{visibility:hidden}
+.gl-mtag{display:flex;justify-content:center;margin-bottom:10px}
+.gl-mtag .gl-tag{align-self:center}
 .gl-card{position:relative;width:100%;max-width:360px;background:#0F172A;border:1px solid rgba(0,240,255,.4);border-radius:22px;padding:22px 18px;text-align:center;box-shadow:0 0 30px rgba(0,240,255,.25)}
 .gl-x2{position:absolute;top:10px;left:10px}
 .gl-micon{font-size:2.6rem;margin-bottom:6px}
 .gl-card h3{margin:0 0 8px;font-size:1.05rem;font-weight:900}
 .gl-req{background:#0B1220;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:8px;font-size:.8rem;color:#CBD5E1;margin-bottom:12px}
 .gl-ask{display:block;width:100%;background:linear-gradient(90deg,#00F0FF,#A855F7,#FF007F);color:#fff;font-weight:900;border:none;border-radius:14px;padding:11px;text-decoration:none}
-.me .me-tre .gl-open{margin-top:8px;width:auto;min-height:32px;padding:6px 14px;font-size:.78rem}
+.me .g-goals .bd .btn.gl-open{margin-top:8px;width:100%;min-height:44px;background:linear-gradient(90deg,#00F0FF,#A855F7,#FF007F);color:#fff;border:1px solid rgba(0,240,255,.6);font-weight:900;text-shadow:0 1px 3px rgba(0,0,0,.55);box-shadow:0 0 16px rgba(0,240,255,.45)}
+.gl-overlay .gl-card a.btn.gl-ask{background:linear-gradient(90deg,#00F0FF,#A855F7,#FF007F);text-shadow:0 1px 3px rgba(0,0,0,.55)}   /* (v9.565) كان ستايل .btn العام في الوضع الداكن بيغلب لون الزر */
