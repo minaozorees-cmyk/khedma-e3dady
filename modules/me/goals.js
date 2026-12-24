@@ -63,12 +63,15 @@ async function fetchBalance(pid){
 function tileHtml(goals,balance){
   const nextId=nextGoalId(goals.gifts,balance), next=goals.gifts.find(x=>x.id===nextId);
   const line=next?'🎯 هدفك: فاضلك '+en(remaining(next,balance))+' كوبون':goals.gifts.length?'🎯 وصلت لكل المحطات! 👑':'لسه مفيش هدايا مضافة';
-  return `<b>🎯 أهدافي</b><p>${esc(line)}</p><button type="button" class="btn sec gl-open">🧭 افتح رحلتك</button>`;
+  return `<p>${esc(line)}</p><button type="button" class="btn sec gl-open">🧭 افتح رحلتك</button>`;
 }
 
+export function tagHtml(status){
+  return status==='done'?'<span class="gl-tag gl-done">✅ جاهزة</span>':status==='current'?'<span class="gl-tag gl-cur">🎯 هدفك الحالي</span>':status==='soldout'?'<span class="gl-tag gl-soldout">🚫 نفدت الكمية</span>':'<span class="gl-tag gl-locked">🔒 لسه بعيدة</span>';
+}
 function stationHtml(g,status,balance){
   const emoji=ICON_EMOJI[g.icon]||'🎁';
-  const tag=status==='done'?'<span class="gl-tag gl-done">✅ جاهزة</span>':status==='current'?'<span class="gl-tag gl-cur">🎯 هدفك الحالي</span>':status==='soldout'?'<span class="gl-tag gl-soldout">🚫 نفدت الكمية</span>':'<span class="gl-tag gl-locked">🔒</span>';
+  const tag=tagHtml(status);
   const sub=status==='done'?'اضغط لطلبها':status==='soldout'?'كلم خادمك لما يتوفر منها':status==='current'?'فاضلك '+en(remaining(g,balance))+' كوبون':'يحتاج '+en(remaining(g,balance))+' كوبون';
   return `<button type="button" class="gl-st gl-${status}" data-gid="${esc(g.id)}"><span class="gl-ic">${emoji}</span><span class="gl-tx"><b>${esc(g.title)}</b><small>${esc(en(g.coupons))} كوبون</small>${tag}<small class="gl-sub">${esc(sub)}</small></span></button>`;
 }
@@ -102,7 +105,7 @@ function modalBody(g,status,balance,goals,profile){
   }else{
     action=`<button type="button" class="btn sec" disabled>فاضلك ${esc(en(remaining(g,balance)))} كوبون</button>`;
   }
-  return `<div class="gl-micon">${emoji}</div><h3>${esc(g.title)}</h3>${reqLine}${action}`;
+  return `<div class="gl-micon">${emoji}</div><h3>${esc(g.title)}</h3><div class="gl-mtag">${tagHtml(status)}</div>${reqLine}${action}`;
 }
 
 export async function mountGoals({profile,slot}){
@@ -119,11 +122,22 @@ export async function mountGoals({profile,slot}){
 }
 
 function openOverlay(goals,balance,profile){
+  if(document.querySelector('.gl-overlay')) return;
   const ov=document.createElement('div'); ov.className='gl-overlay'; ov.innerHTML=overlayHtml(goals,balance,profile);
   document.body.appendChild(ov);
-  const close=()=>ov.remove();
-  ov.querySelectorAll('.gl-x').forEach(b=>b.onclick=close);
+  // (v9.565) زر الرجوع: مدخل history بنفس الرابط (بدون تغيير hash ⇒ الراوتر، وهو على hashchange، ما بيتأثرش)
+  let pushed=false, closing=false;
+  try{ history.pushState({...(history.state||{}),glOv:1},''); pushed=true; }catch(e){}
+  const destroy=()=>{ ov.remove(); removeEventListener('popstate',destroy); removeEventListener('hashchange',destroy); removeEventListener('lawha:role',destroy); };
+  addEventListener('popstate',destroy); addEventListener('hashchange',destroy); addEventListener('lawha:role',destroy);
+  const close=()=>{
+    if(closing) return;   // ضغطتين ورا بعض ما ينفعش يرجعوا خطوتين
+    closing=true;
+    if(pushed&&history.state&&history.state.glOv) history.back(); else destroy();
+  };
   const modal=ov.querySelector('.gl-modal');
+  ov.querySelector('.gl-head .gl-x').onclick=close;
+  ov.querySelector('.gl-x2').onclick=()=>{ modal.hidden=true; };
   ov.querySelector('.gl-track').onclick=(e)=>{
     const b=e.target.closest('[data-gid]'); if(!b) return;
     const g=goals.gifts.find(x=>x.id===b.dataset.gid); if(!g) return;
