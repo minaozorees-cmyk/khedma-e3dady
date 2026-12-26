@@ -696,3 +696,8 @@ export async function queueInfo(){
   try{ return (await db.pending()).map(j=>({type:j.type,attemptId:j.attemptId||null,profileId:j.profileId||null,pid:String(j.profileId||'').slice(-4),dead:!!j.dead,tries:j.tries||0,err:String(j.lastErr||''),revived:j.revived||0})); }
   catch(e){ return []; }
 }
+// (v9.567) توكن جلسة المخدوم لقراءة تقدم «مهامي» — إضافة فقط
+export async function studentToken(){
+  try{ if(!(await db.get('sbAuth'))) return null; return (await token()).access; }
+  catch(e){ return null; }
+}
