@@ -34,6 +34,7 @@ export async function mount(el,{role}={}){
   if(role!=='owner'){ el.innerHTML='<div class="ph">هذه الصفحة للمالك فقط.</div>'; return; }
   const S={profiles:[],last:'',busy:false,banner:{url:'',enabled:false},goals:{active:false,whatsapp:'',gifts:[]},missions:null,pending:null,history:[]};
   const root=document.createElement('div'); root.className='gate'; root.style.maxWidth='720px'; el.innerHTML=''; el.appendChild(root);
+  const only=((arguments[1]||{}).only)||''; let glTab='gifts'; if(only) root.className='';   // (v9.568) قسم «أهدافي» في لوحة المالك
   const $=(s)=>root.querySelector(s), say=(t,bad)=>{ const m=$('#msg'); if(m) m.innerHTML=t?`<div class="${bad?'err':'hint'}">${esc(t)}</div>`:''; };
   const lbl=()=>{ const d=new Date(), y=d.getFullYear(); return d.getMonth()>=5?`${y}-${y+1}`:`${y-1}-${y}`; };   // السنة الدراسية المنتهية (تُعدَّل يدوياً)
   function paint(){
@@ -53,8 +54,8 @@ export async function mount(el,{role}={}){
           <div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 14px;color:#fff;font-weight:700">📖 خدمة إعدادي</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="${SB}" data-a="bnrSave">حفظ</button><button class="btn sec" style="${SB}" data-a="bnrReset">رجوع للافتراضي</button></div></div>
-      <div class="card2"><b>🎯 أهدافي — خط الهدايا</b>
-        <p class="hint">كارت «أهدافي» في «حسابي» يفضل «قريباً» لحد ما تفعّله هنا. المرحلة الحالية: الهدايا فقط (مفيش مهمات تلقائية لسه).</p>
+      <div class="card2" data-gl="gifts"><b>🎯 أهدافي — خط الهدايا</b>
+        <p class="hint">كارت «أهدافي» في «حسابي» يفضل «قريباً» لحد ما تفعّله هنا. </p>
         <label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="glOn" type="checkbox" ${S.goals.active?'checked':''}> «أهدافي» شغّالة أمام المخدومين</label>
         <div class="fld"><label for="glWa">رقم واتساب المالك (لاستلام طلبات الهدايا)</label><input id="glWa" value="${esc(S.goals.whatsapp||'')}" maxlength="20" dir="ltr" placeholder="01xxxxxxxxx"></div>
         <button class="btn" style="${SB}" data-a="glSaveSettings">حفظ</button>
@@ -67,8 +68,8 @@ export async function mount(el,{role}={}){
         <div class="fld"><label for="glNStock">الكمية المتاحة (سيبها فاضية = غير محدودة)</label><input id="glNStock" type="number" min="0" step="1" dir="ltr"></div>
         <div id="glErr" class="err"></div>
         <button class="btn" style="${SB}" data-a="glAdd">إضافة الهدية</button></div>
-      ${msHtml(S.missions,SB)}
-      ${gaHtml(S.pending,S.history,SB)}
+      <div data-gl="ms">${msHtml(S.missions,SB)}</div>
+      <div data-gl="ga">${gaHtml(S.pending,S.history,SB)}</div>
       <div class="card2"><b>🟢 تنشيط Supabase (Keep-Alive)</b>
         <p class="hint">${lastKA()?'آخر طلب يدوي من الجهاز ده: '+fmt(lastKA()):'لم يُرسل طلب يدوي من الجهاز ده.'}</p>
         <p class="hint">بيبعت طلب قراءة خفيف عشان المشروع المجاني ما يتوقفش لو فضل ٧ أيام من غير نشاط. الـGitHub Action بيعمله تلقائياً كل ٣ أيام، والزر ده للتأكد أو للطوارئ.</p>
@@ -80,6 +81,19 @@ export async function mount(el,{role}={}){
         <div class="fld"><label for="yl">السنة الدراسية المنتهية</label><input id="yl" value="${esc(lbl())}" maxlength="20" dir="ltr"></div>
         <div class="fld"><label for="yc">اكتب كلمة «ترقية» للتأكيد</label><input id="yc" autocomplete="off"></div>
         <div class="err" id="yerr"></div><button class="x" data-a="promote">تنفيذ الترقية</button></div>`;
+    splitGoals();   // (v9.568)
+  }
+  // (v9.568) أدوات المالك من غير «أهدافي»؛ ولوحة المالك ← أهدافي: التلات أقسام بس ببار
+  function splitGoals(){
+    if(!only){ root.querySelectorAll('[data-gl]').forEach(n=>n.remove()); return; }
+    [...root.children].forEach(n=>{ if(n.id!=='msg'&&!n.dataset.gl) n.remove(); });
+    const n=S.pending?S.pending.length:0, bar=document.createElement('div'); bar.className='tabs2';
+    bar.innerHTML=[['gifts','خط الهدايا'],['ms','المهمات'],['ga','اعتماد المهمات'+(n?` (${n})`:'')]].map(([k,l])=>`<button data-a="glTab" data-g="${k}" style="font-size:.8rem;padding:9px 4px">${l}</button>`).join('');
+    root.prepend(bar); showGl();
+  }
+  function showGl(){   // إخفاء/إظهار بس، عشان اللي اتكتب ومتحفظش ما يضيعش
+    root.querySelectorAll('[data-gl]').forEach(n=>{ n.style.display=n.dataset.gl===glTab?'':'none'; });
+    root.querySelectorAll('[data-a="glTab"]').forEach(b=>b.classList.toggle('on',b.dataset.g===glTab));
   }
   async function load(){
     try{
@@ -164,6 +178,8 @@ export async function mount(el,{role}={}){
       if(c.warn&&!confirm(c.warn)) return;
       S.missions=await api('/rest/v1/rpc/owner_save_goal_missions',{method:'POST',body:{p_config:cfg}}); say('تم حفظ المهمات ✅'); paint();
     },t);
+    // (v9.568) بار «أهدافي»
+    else if(a==='glTab'){ glTab=t.dataset.g; say(''); showGl(); }
     // (v9.567) الاعتماد
     else if(a==='gaOne') run(gaRun('owner_goal_approve',{p_items:[{key:t.dataset.k,week:t.dataset.w}],p_bulk:false},(r)=>r.count?`تم الاعتماد ✅ (${r.coupons} كوبون)`:'ماتصرفش: معتمد قبل كده أو الشرط مش متحقق دلوقتي.'),t);
     else if(a==='gaAll'){

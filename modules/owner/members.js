@@ -6,6 +6,7 @@ import * as SY from '../../js/sync.js';
 import {esc} from '../../js/consts.js';
 import {copyText} from '../books/codes.js';
 import {guardianBox,loadGTpl,studentBox,loadFuTpl} from '../../js/sapi.js';
+import {mount as mountOwnerTools} from './tools.js';   // (v9.568)
 import {dupKeys} from '../../js/dupes.js';   // (v9.493) شارة «اسم مكرر»   // (v9.490) studentBox: اتصال/واتساب المخدوم
 
 const GRADES=['الأول الإعدادي','الثاني الإعدادي','الثالث الإعدادي'], GENDERS=['ولد','بنت'];
@@ -117,12 +118,16 @@ export async function mount(el,{role}={}){
   }
   function paintTabs(){
     const t=$('#tabs'); if(!t) return;
-    t.innerHTML=[['m','المخدومون'],['s','إحصائيات'],['a','السجل'],['r','🔑 الطلبات'+(S.pend?` (${S.pend})`:'')]]
+    t.innerHTML=[['m','المخدومون'],['s','إحصائيات'],['a','السجل'],['r','🔑 الطلبات'+(S.pend?` (${S.pend})`:'')],['g','🎯 أهدافي']]
       .map(([k,l])=>`<button data-a="tab" data-t="${k}" class="${S.tab===k?'on':''}" style="font-size:.8rem;padding:9px 4px">${l}</button>`).join('');
   }
   function paintBody(){
     const b=$('#body'); if(!b) return;
     paintTabs();
+    if(S.tab==='g'){   // (v9.568) ما نعيدش التحميل لو القسم مفتوح
+      if(!b.querySelector('#goalsHost')){ b.innerHTML='<div id="goalsHost"></div>'; mountOwnerTools(b.firstChild,{role,only:'goals'}); }
+      return;
+    }
     if(S.tab==='m'){
       b.innerHTML=`<div class="fld"><input id="q" placeholder="بحث بالاسم أو رقم التليفون" value="${esc(S.q)}" autocomplete="off"></div>
         <div class="tabs2">${[['active','نشط'],['archived','مؤرشف'],['deleted','محذوف'],['all','الكل']].map(([k,l])=>`<button data-a="f" data-f="${k}" class="${S.f===k?'on':''}">${l}</button>`).join('')}</div>
@@ -361,6 +366,7 @@ export async function mount(el,{role}={}){
   // ── الأحداث ──
   root.addEventListener('click',(e)=>{
     const t=e.target.closest('[data-a]'); if(!t||t.disabled) return;
+    if(t.closest&&t.closest('#goalsHost')) return;   // (v9.568) أزرار «أهدافي» بيتعامل معاها tools.js
     const a=t.dataset.a, id=t.dataset.id;
     if(a==='tab'){ S.tab=t.dataset.t; say(''); paintBody(); if(S.tab==='s') loadStatsExtra().then(()=>S.tab==='s'&&paintBody()); if(S.tab==='a') loadAudit(); if(S.tab==='r') loadReq(); }
     else if(a==='f'){ S.f=t.dataset.f; S.sel=null; paintBody(); }
