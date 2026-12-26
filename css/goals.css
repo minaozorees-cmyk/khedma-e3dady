@@ -1,3 +1,7 @@
+/* (v9.566) مهامي */
+.gl-ms{display:flex;flex-direction:column;gap:8px}.gl-ms h4{margin:0}
+.gl-m{display:flex;gap:10px;align-items:center;background:#0F172A;border:1px solid rgba(168,85,247,.45);border-radius:14px;padding:10px 12px}
+.gl-m .gl-tx{display:flex;flex-direction:column;gap:2px}.gl-m small,.gl-note{color:#7DD3FC;font-size:.75rem}
 /* (v9.564) «أهدافي» — تصميم ثابت (نيون كحلي/ذهبي) لا يتغيّر مع أوضاع ألوان التطبيق. يُحمَّل فقط لما الميزة شغّالة. */
 .g-goals{--gc:#FFC14D}   /* لون شريط المجموعة في «حسابي» (نفس نمط .g-coupons) — قبل التفعيل بيتعرض اللون الافتراضي (ذهبي) للحظة لحد ما الملف ده يتحمّل */
 .gl-overlay{position:fixed;inset:0;z-index:9999;background:#070B14;color:#E8ECFB;font-family:Cairo,sans-serif;overflow-y:auto;animation:glIn .25s ease}
