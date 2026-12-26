@@ -5,6 +5,7 @@ import {SUPABASE_URL as BASE, SUPABASE_ANON_KEY as KEY} from '../../js/config.js
 import * as SY from '../../js/sync.js';
 import {parse as parseWallet} from './wallet.js';
 import {esc} from '../../js/consts.js';
+import {fetchMissions,visibleMissions,missionsHtml} from './missions.js';   // (v9.566)
 
 export const ICON_SET=['gift','star','trophy','crown','chest','laurel','target','book-journey'];
 const ICON_EMOJI={gift:'🎁',star:'⭐',trophy:'🏆',crown:'👑',chest:'🧰',laurel:'🌿',target:'🎯','book-journey':'📘'};
@@ -62,7 +63,7 @@ async function fetchBalance(pid){
 
 function tileHtml(goals,balance){
   const nextId=nextGoalId(goals.gifts,balance), next=goals.gifts.find(x=>x.id===nextId);
-  const line=next?'🎯 هدفك: فاضلك '+en(remaining(next,balance))+' كوبون':goals.gifts.length?'🎯 وصلت لكل المحطات! 👑':'لسه مفيش هدايا مضافة';
+  const line=next?'🎯 هدفك: فاضلك '+en(remaining(next,balance))+' كوبون':goals.gifts.length?'🎯 وصلت لكل المحطات! 👑':goals.missions&&goals.missions.length?'🎯 مهامك مستنياك':'لسه مفيش هدايا مضافة';
   return `<p>${esc(line)}</p><button type="button" class="btn sec gl-open">🧭 افتح رحلتك</button>`;
 }
 
@@ -85,6 +86,7 @@ function overlayHtml(goals,balance,profile){
     <div class="gl-head"><button type="button" class="gl-x" aria-label="إغلاق">✕</button><b>🎯 أهدافي</b><span></span></div>
     <div class="gl-bal"><small>رصيدك الحالي</small><b>${esc(en(balance))} كوبون</b>
       <div class="gl-bar"><i style="width:${pct}%"></i></div></div>
+    ${missionsHtml(goals.missions||[])}
     <div class="gl-track">${stations||'<p class="gl-empty">لسه ماحددش خادمك هدايا على الخط ده.</p>'}</div>
   </div>
   <div class="gl-modal" hidden><div class="gl-card">
@@ -113,9 +115,12 @@ export async function mountGoals({profile,slot}){
   const def=slot.innerHTML;
   let goals=null, balance=0;
   goals=await fetchGoals();
-  if(!goals||!goals.active||!goals.gifts.length) return;   // أوفلاين/غير مفعّلة/بدون هدايا: يفضل «رحلة الكنوز — قريباً» زي ما هي
+  if(!goals||!goals.active) return;
+  const missions=visibleMissions(await fetchMissions());   // (v9.566)
+  if(!goals.gifts.length&&!missions.length) return;   // أوفلاين/غير مفعّلة/بدون هدايا: يفضل «رحلة الكنوز — قريباً» زي ما هي
   balance=await fetchBalance(profile.id);
   css();
+  goals.missions=missions;
   slot.innerHTML=tileHtml(goals,balance);
   const openBtn=slot.querySelector('.gl-open'); if(!openBtn) return;
   openBtn.onclick=()=>openOverlay(goals,balance,profile);
