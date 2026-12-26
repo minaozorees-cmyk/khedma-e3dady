@@ -116,7 +116,7 @@ export async function mountGoals({profile,slot}){
   let goals=null, balance=0;
   goals=await fetchGoals();
   if(!goals||!goals.active) return;
-  const missions=visibleMissions(await fetchMissions());   // (v9.566)
+  const missions=visibleMissions(await fetchMissions(profile.id));   // (v9.567)
   if(!goals.gifts.length&&!missions.length) return;   // أوفلاين/غير مفعّلة/بدون هدايا: يفضل «رحلة الكنوز — قريباً» زي ما هي
   balance=await fetchBalance(profile.id);
   css();
