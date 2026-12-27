@@ -58,4 +58,5 @@
 //   SQL: تعديل supabase/goal_awards.sql (إضافات فقط: goal_score_candidates/goal_book_candidates/book_chapter_counts/
 //   owner_grant_tasmee/owner_goal_reject2 + جسم owner_goal_pending/owner_goal_history/owner_goal_approve اتعدّل
 //   ليدمج الثلاثة — goal_candidates/goal_award_of/owner_goal_reject/owner_goal_void زي ما هم بالظبط بدون أي لمس).
-export const APP_VERSION='v9.569';
+// (v9.570) «أهدافي»: تاريخ الاعتماد + «تمت الموافقة» + سبب علم التوقيت + تحذير الساعة + rev لحفظ المهمات.
+export const APP_VERSION='v9.570';
