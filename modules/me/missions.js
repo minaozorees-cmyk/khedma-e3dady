@@ -158,9 +158,17 @@ export function skewText(s){
   if(s&&s.late) out.push('اترفعت بعد الحل بـ'+span(s.late)+' (أوفلاين أو ساعة متأخرة)');
   return out.join(' · ')||'توقيت غير مطابق';
 }
-export function awardsHtml(pending,history,SB){
-  if(!pending) return '<div class="card2"><b>✅ اعتماد المهمات</b><p class="hint">شغّل supabase/goal_awards.sql الأول، أو تأكد من النت.</p></div>';
-  const bulk=bulkItems(pending), total=bulk.reduce((s,x)=>s+x.coupons,0);
+// (v9.572) تبويبات «اعتماد المهمات»: فلترة محلية من نفس owner_goal_pending
+export const GA_TABS=[['all','الكل'],['chapters','📖 الإصحاحات'],['score','💯 الكاملة'],['book','🏁 إنهاء سفر'],['tasmee','🗣️ تسميع']];
+export const filterPending=(p,tab)=>(p||[]).filter(x=>tab==='all'||x.mission===tab);
+function gaBar(pending,tab){
+  return `<div class="tabs2" style="overflow-x:auto">${GA_TABS.map(([k,l])=>{ const n=k==='tasmee'?0:filterPending(pending,k).length;
+    return `<button type="button" data-a="gaTab" data-g="${k}" class="${k===tab?'on':''}" aria-pressed="${k===tab}" style="flex:0 0 auto;white-space:nowrap;font-size:.8rem;padding:9px 10px">${l}${n?` <span style="display:inline-block;min-width:18px;border-radius:9px;background:var(--bg-3);font-size:.7rem">${n}</span>`:''}</button>`; }).join('')}</div>`;
+}
+export function awardsHtml(pending,history,SB,tab='all',tasmee=''){
+  const tz=tab==='all'?tasmee:tab==='tasmee'?(tasmee||'<div class="card2"><p class="hint">مهمة التسميع مش مفعّلة دلوقتي.</p></div>'):'';
+  if(!pending) return gaBar([],tab)+(tab==='tasmee'?'':'<div class="card2"><b>✅ اعتماد المهمات</b><p class="hint">شغّل supabase/goal_awards.sql الأول، أو تأكد من النت.</p></div>')+tz;
+  const shown=filterPending(pending,tab), bulk=bulkItems(shown), total=bulk.reduce((s,x)=>s+x.coupons,0);
   const row=(t,btns)=>`<div style="border-top:1px solid var(--bg-3);padding:8px 0">${t}<div style="display:flex;gap:6px;margin-top:4px">${btns}</div></div>`;
   const btn=(a,label,data)=>`<button class="btn" style="${SB}" data-a="${a}" ${data}>${label}</button>`;
   const names={approved:'✅ معتمد',rejected:'✖ مرفوض',voided:'↩ ملغي'};
@@ -169,12 +177,13 @@ export function awardsHtml(pending,history,SB){
     :`أسبوع ${dm(x.period)} · ${x.chapters} إصحاحات (المطلوب ${x.need})`;
   const flags=(x)=>`${x.suspect?`<br><small>⚠️ ${skewText(x.skew)} — راجع قبل الاعتماد</small>`:''}${x.accounts>1?'<br><small>⚠️ الاسم على أكتر من حساب</small>':''}${x.had_stop?'<br><small>ℹ️ الأسبوع ده كان فيه إيقاف</small>':''}`;
   const dd=(x,period)=>`data-k="${esc(x.student_key)}" data-mission="${x.mission}" data-period="${esc(period??x.period)}"`;
-  return `<div class="card2"><b>✅ اعتماد المهمات (${pending.length})</b>
+  const card=tab==='tasmee'?'':`<div class="card2"><b>✅ اعتماد المهمات (${shown.length})</b>
     ${bulk.length?btn('gaAll',`اعتماد الكل: ${bulk.length} · ${total} كوبون`,''):''}
-    ${pending.map(x=>row(`<b>${esc(x.student_name)}</b> · ${esc(x.grade||'')} · ${META[x.mission].icon}<br><small>${line(x)} · ${x.coupons} 🪙</small>${flags(x)}`,
-      btn('gaOne','اعتماد',dd(x))+btn('gaNo','رفض',dd(x)))).join('')||'<p class="hint">مفيش حاجة مستنية.</p>'}
-    <details><summary>السجل (${(history||[]).length})</summary>${(history||[]).map(h=>row(`${esc(h.student_name)} · ${h.mission==='book'?'سفر «'+esc(h.book_title||h.week)+'»':'أسبوع '+dm(h.week)} · ${h.coupons} 🪙 · ${names[h.status]}${h.approved_at?`<br><small>اعتُمد ${stamp(h.approved_at)}</small>`:''}${h.status==='voided'&&h.voided_at?`<br><small>اتلغى ${stamp(h.voided_at)}</small>`:''}`,
+    ${shown.map(x=>row(`<b>${esc(x.student_name)}</b> · ${esc(x.grade||'')} · ${META[x.mission].icon}<br><small>${line(x)} · ${x.coupons} 🪙</small>${flags(x)}`,
+      btn('gaOne','اعتماد',dd(x))+btn('gaNo','رفض',dd(x)))).join('')||`<p class="hint">${tab==='all'?'مفيش حاجة مستنية.':'مفيش حاجة مستنية في «'+GA_TABS.find(t=>t[0]===tab)[1]+'».'}</p>`}</div>`;
+  const log=`<div class="card2"><details><summary>السجل (${(history||[]).length})</summary>${(history||[]).map(h=>row(`${esc(h.student_name)} · ${h.mission==='book'?'سفر «'+esc(h.book_title||h.week)+'»':'أسبوع '+dm(h.week)} · ${h.coupons} 🪙 · ${names[h.status]}${h.approved_at?`<br><small>اعتُمد ${stamp(h.approved_at)}</small>`:''}${h.status==='voided'&&h.voided_at?`<br><small>اتلغى ${stamp(h.voided_at)}</small>`:''}`,
       h.status==='approved'?btn('gaVoid','إلغاء',`data-id="${h.id}"`):btn('gaOne','اعتماد تاني',dd(h,h.week)))).join('')}</details></div>`;
+  return gaBar(pending,tab)+card+tz+log;
 }
 
 // (v9.569) تسميع — تعليم يدوي مباشر (بدون pending/approve). profiles: [{id,name,grade}]

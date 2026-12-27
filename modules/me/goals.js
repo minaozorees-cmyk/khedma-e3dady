@@ -8,7 +8,14 @@ import {esc} from '../../js/consts.js';
 import {fetchMissions,visibleMissions,missionsHtml} from './missions.js';   // (v9.566)
 
 export const ICON_SET=['gift','star','trophy','crown','chest','laurel','target','book-journey'];
-const ICON_EMOJI={gift:'🎁',star:'⭐',trophy:'🏆',crown:'👑',chest:'🧰',laurel:'🌿',target:'🎯','book-journey':'📘'};
+export const ICON_EMOJI={gift:'🎁',star:'⭐',trophy:'🏆',crown:'👑',chest:'🧰',laurel:'🌿',target:'🎯','book-journey':'📘'};
+// (v9.572) صورة الهدية من img/me (نفس اسم الأيقونة). الإيموجي لو الصور مقفولة أو الصورة فشلت.
+const IMG=new URL('../../img/me/',import.meta.url).href;
+export function iconHtml(key,useImg=true,size=36){
+  const k=ICON_SET.includes(key)?key:'gift';
+  return useImg?`<img src="${IMG}${k}.png" data-em="${ICON_EMOJI[k]}" alt="" loading="lazy" decoding="async" draggable="false" style="width:${size}px;height:${size}px;object-fit:contain;vertical-align:middle">`:ICON_EMOJI[k];
+}
+export function imgFallback(el){ el.addEventListener('error',(e)=>{ const t=e.target; if(t&&t.tagName==='IMG'&&t.dataset.em) t.replaceWith(t.dataset.em); },true); }
 const int=(v)=>{ const x=Math.trunc(Number(v)); return Number.isFinite(x)?x:0; };
 export const en=(v)=>Number(v).toLocaleString('en-US');
 
@@ -70,16 +77,15 @@ function tileHtml(goals,balance){
 export function tagHtml(status){
   return status==='done'?'<span class="gl-tag gl-done">✅ جاهزة</span>':status==='current'?'<span class="gl-tag gl-cur">🎯 هدفك الحالي</span>':status==='soldout'?'<span class="gl-tag gl-soldout">🚫 نفدت الكمية</span>':'<span class="gl-tag gl-locked">🔒 لسه بعيدة</span>';
 }
-function stationHtml(g,status,balance){
-  const emoji=ICON_EMOJI[g.icon]||'🎁';
+function stationHtml(g,status,balance,useImg){
   const tag=tagHtml(status);
   const sub=status==='done'?'اضغط لطلبها':status==='soldout'?'كلم خادمك لما يتوفر منها':status==='current'?'فاضلك '+en(remaining(g,balance))+' كوبون':'يحتاج '+en(remaining(g,balance))+' كوبون';
-  return `<button type="button" class="gl-st gl-${status}" data-gid="${esc(g.id)}"><span class="gl-ic">${emoji}</span><span class="gl-tx"><b>${esc(g.title)}</b><small>${esc(en(g.coupons))} كوبون</small>${tag}<small class="gl-sub">${esc(sub)}</small></span></button>`;
+  return `<button type="button" class="gl-st gl-${status}" data-gid="${esc(g.id)}"><span class="gl-ic">${iconHtml(g.icon,useImg)}</span><span class="gl-tx"><b>${esc(g.title)}</b><small>${esc(en(g.coupons))} كوبون</small>${tag}<small class="gl-sub">${esc(sub)}</small></span></button>`;
 }
 
 function overlayHtml(goals,balance,profile){
   const nextId=nextGoalId(goals.gifts,balance);
-  const stations=[...goals.gifts].reverse().map(g=>stationHtml(g,statusOf(g,balance,nextId),balance)).join('');
+  const stations=[...goals.gifts].reverse().map(g=>stationHtml(g,statusOf(g,balance,nextId),balance,goals.useImg)).join('');
   const top=goals.gifts.length?goals.gifts[goals.gifts.length-1].coupons:1;
   const pct=Math.max(2,Math.min(100,Math.round(balance/Math.max(1,top)*100)));
   return `<div class="gl-wrap" dir="rtl">
@@ -96,7 +102,6 @@ function overlayHtml(goals,balance,profile){
 }
 
 function modalBody(g,status,balance,goals,profile){
-  const emoji=ICON_EMOJI[g.icon]||'🎁';
   const reqLine=`<div class="gl-req">المطلوب: ${esc(en(g.coupons))} كوبون — رصيدك: ${esc(en(balance))} كوبون</div>`;
   let action='';
   if(status==='done'){
@@ -107,7 +112,7 @@ function modalBody(g,status,balance,goals,profile){
   }else{
     action=`<button type="button" class="btn sec" disabled>فاضلك ${esc(en(remaining(g,balance)))} كوبون</button>`;
   }
-  return `<div class="gl-micon">${emoji}</div><h3>${esc(g.title)}</h3><div class="gl-mtag">${tagHtml(status)}</div>${reqLine}${action}`;
+  return `<div class="gl-micon">${iconHtml(g.icon,goals.useImg,76)}</div><h3>${esc(g.title)}</h3><div class="gl-mtag">${tagHtml(status)}</div>${reqLine}${action}`;
 }
 
 export async function mountGoals({profile,slot}){
@@ -121,6 +126,7 @@ export async function mountGoals({profile,slot}){
   balance=await fetchBalance(profile.id);
   css();
   goals.missions=missions;
+  goals.useImg=!slot.closest('.me-noimg');   // «عرض الأيقونات المجسّمة»
   slot.innerHTML=tileHtml(goals,balance);
   const openBtn=slot.querySelector('.gl-open'); if(!openBtn) return;
   openBtn.onclick=()=>openOverlay(goals,balance,profile);
@@ -129,6 +135,7 @@ export async function mountGoals({profile,slot}){
 function openOverlay(goals,balance,profile){
   if(document.querySelector('.gl-overlay')) return;
   const ov=document.createElement('div'); ov.className='gl-overlay'; ov.innerHTML=overlayHtml(goals,balance,profile);
+  imgFallback(ov);
   document.body.appendChild(ov);
   // (v9.565) زر الرجوع: مدخل history بنفس الرابط (بدون تغيير hash ⇒ الراوتر، وهو على hashchange، ما بيتأثرش)
   let pushed=false, closing=false;
