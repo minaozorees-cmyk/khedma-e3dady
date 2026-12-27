@@ -54,4 +54,8 @@
 // v9.566: «أهدافي» 2أ — إعدادات المهمات ووصفها (بدون تقدم ولا صرف). SQL: supabase/goal_missions.sql.
 // v9.567: «أهدافي» 2ب — تقدم القراءة المتتالية + اعتماد المالك. SQL: supabase/goal_awards.sql.
 // v9.568: «أهدافي» اتنقلت من «أدوات المالك» إلى تبويب في «لوحة المالك» (واجهة فقط، بدون SQL).
-export const APP_VERSION='v9.568';
+// v9.569: «أهدافي» 2ج+2د+2هـ — مهمة «الدرجة الكاملة» (score) + «إنهاء سفر» (book) + «تسميع» (تعليم يدوي، بدون اعتماد).
+//   SQL: تعديل supabase/goal_awards.sql (إضافات فقط: goal_score_candidates/goal_book_candidates/book_chapter_counts/
+//   owner_grant_tasmee/owner_goal_reject2 + جسم owner_goal_pending/owner_goal_history/owner_goal_approve اتعدّل
+//   ليدمج الثلاثة — goal_candidates/goal_award_of/owner_goal_reject/owner_goal_void زي ما هم بالظبط بدون أي لمس).
+export const APP_VERSION='v9.569';
