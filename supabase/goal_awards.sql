@@ -28,8 +28,8 @@ returns table(student_key text, student_name text, grade text, profile_id uuid, 
 language sql stable security definer set search_path=public as $$
   with cfg as (select value::jsonb j from app_meta where key='goal_missions'),
   vers as (select (v->>'from')::date f, coalesce((v->>'active')::boolean,false) active,
-             (v->>'base')::int*coalesce((v->>'mult')::int,1) need, (v->>'coupons')::int coupons
-           from cfg, jsonb_array_elements(coalesce(j->'missions'->'chapters','[]'::jsonb)) v),
+             (v->>'base')::int*coalesce((v->>'mult')::int,1) need, (v->>'coupons')::int coupons, t.ord
+           from cfg, jsonb_array_elements(coalesce(j->'missions'->'chapters','[]'::jsonb)) with ordinality t(v,ord)),
   prof as (select id, name, name_norm, grade, archived_at, created_at from profiles where deleted_at is null),
   who as (select name_norm, (array_agg(name order by (archived_at is null) desc, created_at desc))[1] nm,
             (array_agg(grade order by (archived_at is null) desc, created_at desc))[1] gr,
@@ -46,7 +46,7 @@ language sql stable security definer set search_path=public as $$
   isl as (select wk.*, chapter_num - row_number() over (partition by k,w,book_id order by chapter_num) g from wk),
   runs as (select k, w, book_id, g, count(*)::int len, bool_or(sus) sus from isl group by k,w,book_id,g),
   ok as (select r.k, r.w, r.len, r.sus, v.need, v.coupons from runs r
-         cross join lateral (select * from vers where f<=r.w order by f desc limit 1) v
+         cross join lateral (select * from vers where f<=r.w order by f desc, ord desc limit 1) v
          where v.active and r.len>=v.need),
   best as (select distinct on (k,w) * from ok order by k,w,sus,len desc)
   select b.k, who.nm, who.gr, who.ids[1], who.ids, who.n, b.w, b.len, b.need, b.coupons, b.sus,
@@ -78,8 +78,8 @@ returns table(student_key text, student_name text, grade text, profile_id uuid, 
 language sql stable security definer set search_path=public as $$
   with cfg as (select value::jsonb j from app_meta where key='goal_missions'),
   vers as (select (v->>'from')::date f, coalesce((v->>'active')::boolean,false) active,
-             (v->>'base')::int*coalesce((v->>'mult')::int,1) need, (v->>'coupons')::int coupons
-           from cfg, jsonb_array_elements(coalesce(j->'missions'->'score','[]'::jsonb)) v),
+             (v->>'base')::int*coalesce((v->>'mult')::int,1) need, (v->>'coupons')::int coupons, t.ord
+           from cfg, jsonb_array_elements(coalesce(j->'missions'->'score','[]'::jsonb)) with ordinality t(v,ord)),
   prof as (select id, name, name_norm, grade, archived_at, created_at from profiles where deleted_at is null),
   who as (select name_norm, (array_agg(name order by (archived_at is null) desc, created_at desc))[1] nm,
             (array_agg(grade order by (archived_at is null) desc, created_at desc))[1] gr,
@@ -93,7 +93,7 @@ language sql stable security definer set search_path=public as $$
          from fr join prof p on p.id=fr.profile_id),
   agg as (select k, w, count(*)::int cnt, bool_or(sus) sus from wk group by k,w),
   ok as (select a.k, a.w, a.cnt, a.sus, v.need, v.coupons from agg a
-         cross join lateral (select * from vers where f<=a.w order by f desc limit 1) v
+         cross join lateral (select * from vers where f<=a.w order by f desc, ord desc limit 1) v
          where v.active and a.cnt>=v.need)
   select ok.k, who.nm, who.gr, who.ids[1], who.ids, who.n, ok.w, ok.cnt, ok.need, ok.coupons, ok.sus,
     exists(select 1 from cfg, jsonb_array_elements(coalesce(j->'stops','[]'::jsonb)) s
@@ -116,9 +116,10 @@ language sql stable security definer set search_path=public as $$
   with cfg as (select value::jsonb j from app_meta where key='goal_missions'),
   today as (select (now() at time zone 'Africa/Cairo')::date d),
   vers as (select (v->>'from')::date f, coalesce((v->>'active')::boolean,false) active,
-             (v->>'base')::int*coalesce((v->>'mult')::int,1) need, (v->>'coupons')::int coupons
-           from cfg, jsonb_array_elements(coalesce(j->'missions'->'book','[]'::jsonb)) v),
-  cur as (select v.need, v.coupons from vers v, today where v.f<=today.d and v.active order by v.f desc limit 1),
+             (v->>'base')::int*coalesce((v->>'mult')::int,1) need, (v->>'coupons')::int coupons, t.ord
+           from cfg, jsonb_array_elements(coalesce(j->'missions'->'book','[]'::jsonb)) with ordinality t(v,ord)),
+  -- (v9.571) أحدث نسخة سارية أولًا، وبعدين نفحص active (إيقاف المهمة ما يرجّعش نسخة أقدم)
+  cur as (select l.need, l.coupons from (select v.* from vers v, today where v.f<=today.d order by v.f desc, v.ord desc limit 1) l where l.active),
   bk as (select b.id, b.title, jsonb_array_length(coalesce(b.data->'chapters','[]'::jsonb)) n
          from books b where jsonb_array_length(coalesce(b.data->'chapters','[]'::jsonb))>0),
   prof as (select id, name, name_norm, grade, archived_at, created_at from profiles where deleted_at is null),
@@ -302,8 +303,8 @@ declare v jsonb; d date := (now() at time zone 'Africa/Cairo')::date; per text; 
 begin
   if public.my_role()<>'owner' then raise exception 'not_owner' using errcode='42501'; end if;
   perform pg_advisory_xact_lock(hashtextextended('goal_awards',0));
-  select x into v from app_meta, jsonb_array_elements(coalesce(value::jsonb->'missions'->'tasmee','[]'::jsonb)) x
-    where key='goal_missions' and (x->>'from')::date<=d order by (x->>'from')::date desc limit 1;
+  select t.x into v from app_meta, jsonb_array_elements(coalesce(value::jsonb->'missions'->'tasmee','[]'::jsonb)) with ordinality t(x,ord)
+    where key='goal_missions' and (t.x->>'from')::date<=d order by (t.x->>'from')::date desc, t.ord desc limit 1;
   if v is null or not coalesce((v->>'active')::boolean,false) then raise exception 'mission_inactive' using errcode='P0001'; end if;
   select id, name, name_norm, grade into prof from profiles where id=p_profile_id and deleted_at is null;
   if not found then raise exception 'not_found' using errcode='P0002'; end if;
@@ -416,3 +417,6 @@ grant execute on function public.owner_goal_reject2(text,text,text), public.owne
 -- 1) الأول: شغّل goal_awards.sql و goal_missions.sql بتوع v9.569 (يرجّعوا أجسام الدوال القديمة).
 -- 2) بعدها: drop function if exists public.get_my_goal_awards(uuid), public.goal_suspect_detail(uuid[],text,text);
 -- (مفيش جداول ولا أعمدة جديدة؛ الاعتمادات والكوبونات تفضل.)
+
+-- ===== ROLLBACK v9.571 → v9.572 =====
+-- شغّل goal_awards.sql بتاع v9.572 (= دوال v9.570). مفيش جداول ولا أعمدة جديدة.

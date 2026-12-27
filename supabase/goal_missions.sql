@@ -57,8 +57,12 @@ begin
     per := case when k='book' or (k='tasmee' and i->>'period'='once') then 'once' else 'week' end;
     v := jsonb_build_object('active',a,'base',b,'mult',mu,'coupons',c,'period',per,'note',nt);
     -- أي تعديل لسه ما بدأش يتستبدل؛ السابق يفضل محفوظ لحساب كل أسبوع بإعداداته
-    select coalesce(jsonb_agg(x order by x->>'from'),'[]'::jsonb) into arr
-      from jsonb_array_elements(coalesce(ms->k,'[]'::jsonb)) x where x->>'from' < nxt;
+    -- (v9.571) from المكرر يتدمج: آخر عنصر هو اللي يفضل
+    select coalesce(jsonb_agg(q.x order by q.x->>'from'),'[]'::jsonb) into arr
+      from (select distinct on (t.x->>'from') t.x
+              from jsonb_array_elements(coalesce(ms->k,'[]'::jsonb)) with ordinality t(x,ord)
+             where t.x->>'from' < nxt
+             order by t.x->>'from', t.ord desc) q;
     if jsonb_array_length(arr)=0 or ((arr->-1) - 'from') <> v then
       arr := arr || jsonb_build_array(v || jsonb_build_object('from',nxt));
     end if;
@@ -77,8 +81,41 @@ revoke all on function public.owner_save_goal_missions(jsonb) from public, anon;
 grant execute on function public.owner_get_goal_missions() to authenticated;
 grant execute on function public.owner_save_goal_missions(jsonb) to authenticated;
 
+-- (v9.571) تنظيف مرة واحدة: دمج النسخ المكررة بنفس from (آخر عنصر يفضل). بيشتغل بس لو فيه تكرار، وقبله نسخة احتياطية.
+do $c$
+declare m jsonb; ms jsonb; k text; arr jsonb; changed boolean := false;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('goal_missions',0));
+  select value::jsonb into m from public.app_meta where key='goal_missions';
+  if m is null then return; end if;
+  ms := coalesce(m->'missions','{}'::jsonb);
+  for k in select jsonb_object_keys(ms) loop
+    select coalesce(jsonb_agg(q.x order by q.x->>'from'),'[]'::jsonb) into arr
+      from (select distinct on (t.x->>'from') t.x
+              from jsonb_array_elements(ms->k) with ordinality t(x,ord)
+             order by t.x->>'from', t.ord desc) q;
+    if jsonb_array_length(arr) < jsonb_array_length(ms->k) then
+      ms := jsonb_set(ms, array[k], arr); changed := true;
+    end if;
+  end loop;
+  if changed then
+    insert into public.app_meta(key,value) values('goal_missions_bak_9571', m::text) on conflict (key) do nothing;
+    m := m || jsonb_build_object('missions', ms, 'rev', coalesce((m->>'rev')::int,0)+1);
+    update public.app_meta set value=m::text, updated_at=now() where key='goal_missions';
+    raise notice 'v9.571: اتدمج التكرار (النسخة القديمة في goal_missions_bak_9571)';
+  else
+    raise notice 'v9.571: مفيش تكرار';
+  end if;
+end $c$;
+
 -- ===== ROLLBACK (شيل علامة التعليق وشغّل السطور دي لوحدها) =====
 -- drop function if exists public.get_goal_missions();
 -- drop function if exists public.owner_get_goal_missions();
 -- drop function if exists public.owner_save_goal_missions(jsonb);
 -- صف app_meta (goal_missions) يفضل محفوظ؛ مفيش كوبونات اتصرفت في 2أ.
+
+-- ===== ROLLBACK v9.571 → v9.572 =====
+-- شغّل goal_missions.sql بتاع v9.572 (= دوال v9.570). البيانات المنضفة سليمة ومش محتاجة إرجاع.
+-- لو لازم ترجّع البيانات القديمة (rev بيزيد عشان الفورم القديم يترفض):
+-- update public.app_meta a set value=(b.value::jsonb || jsonb_build_object('rev',coalesce((a.value::jsonb->>'rev')::int,0)+1))::text, updated_at=now()
+--   from public.app_meta b where a.key='goal_missions' and b.key='goal_missions_bak_9571';
