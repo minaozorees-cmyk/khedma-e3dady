@@ -2,7 +2,7 @@
 import {api,all,errMsg,fmt,dayDiff,SB} from '../../js/sapi.js';
 import {esc} from '../../js/consts.js';
 import {ICON_SET,en as glEn} from '../me/goals.js';   // (v9.564) «أهدافي»: نفس قائمة الأيقونات المسموحة
-import {ownerHtml as msHtml,readOwner as msRead,checkSave as msCheck,awardsHtml as gaHtml,bulkItems as gaBulk} from '../me/missions.js';   // (v9.566)
+import {ownerHtml as msHtml,readOwner as msRead,checkSave as msCheck,awardsHtml as gaHtml,bulkItems as gaBulk,tasmeeHtml as gtHtml} from '../me/missions.js';   // (v9.566 + v9.569 تسميع)
 const GR=['الأول الإعدادي','الثاني الإعدادي','الثالث الإعدادي'];
 const TABLES=[['profiles','id'],['results','id'],['sessions','id'],['book_opens','id'],['books','id'],['messages','id'],['message_targets','message_id,profile_id'],['message_reads','message_id,profile_id'],
   ['meetings','id'],['attendance','meeting_id,profile_id'],['followups','id'],['requests','id'],['audit_log','id'],['app_meta','key']];
@@ -32,7 +32,7 @@ function glListHtml(gifts){   // (v9.564) صف تعديل لكل هدية: ال�
 }
 export async function mount(el,{role}={}){
   if(role!=='owner'){ el.innerHTML='<div class="ph">هذه الصفحة للمالك فقط.</div>'; return; }
-  const S={profiles:[],last:'',busy:false,banner:{url:'',enabled:false},goals:{active:false,whatsapp:'',gifts:[]},missions:null,pending:null,history:[]};
+  const S={profiles:[],last:'',busy:false,banner:{url:'',enabled:false},goals:{active:false,whatsapp:'',gifts:[]},missions:null,pending:null,history:[],tasmeeProfiles:[]};
   const root=document.createElement('div'); root.className='gate'; root.style.maxWidth='720px'; el.innerHTML=''; el.appendChild(root);
   const only=((arguments[1]||{}).only)||''; let glTab='gifts'; if(only) root.className='';   // (v9.568) قسم «أهدافي» في لوحة المالك
   const $=(s)=>root.querySelector(s), say=(t,bad)=>{ const m=$('#msg'); if(m) m.innerHTML=t?`<div class="${bad?'err':'hint'}">${esc(t)}</div>`:''; };
@@ -69,7 +69,7 @@ export async function mount(el,{role}={}){
         <div id="glErr" class="err"></div>
         <button class="btn" style="${SB}" data-a="glAdd">إضافة الهدية</button></div>
       <div data-gl="ms">${msHtml(S.missions,SB)}</div>
-      <div data-gl="ga">${gaHtml(S.pending,S.history,SB)}</div>
+      <div data-gl="ga">${gtHtml(S.missions,S.tasmeeProfiles,SB)}${gaHtml(S.pending,S.history,SB)}</div>
       <div class="card2"><b>🟢 تنشيط Supabase (Keep-Alive)</b>
         <p class="hint">${lastKA()?'آخر طلب يدوي من الجهاز ده: '+fmt(lastKA()):'لم يُرسل طلب يدوي من الجهاز ده.'}</p>
         <p class="hint">بيبعت طلب قراءة خفيف عشان المشروع المجاني ما يتوقفش لو فضل ٧ أيام من غير نشاط. الـGitHub Action بيعمله تلقائياً كل ٣ أيام، والزر ده للتأكد أو للطوارئ.</p>
@@ -102,6 +102,7 @@ export async function mount(el,{role}={}){
       try{ const b=await api('/rest/v1/rpc/get_header_banner',{method:'POST',body:{}}); if(b) S.banner={url:b.url||'',enabled:!!b.enabled}; }catch(x){}   // (v9.552) فشل جلب البانر لا يوقف باقي الصفحة
       try{ const g=await api('/rest/v1/rpc/owner_get_goals',{method:'POST',body:{}}); if(g) S.goals={active:!!g.active,whatsapp:g.whatsapp||'',gifts:Array.isArray(g.gifts)?g.gifts:[]}; }catch(x){}   // (v9.564) فشل جلب أهدافي لا يوقف باقي الصفحة
       try{ S.missions=await api('/rest/v1/rpc/owner_get_goal_missions',{method:'POST',body:{}}); }catch(x){}   // (v9.566)
+      try{ S.tasmeeProfiles=(await all('/rest/v1/profiles?select=id,name,grade&deleted_at=is.null&archived_at=is.null&order=name.asc'))||[]; }catch(x){}   // (v9.569) تسميع
       await loadAwards();   // (v9.567)
     }catch(e){ say(errMsg(e),true); }
     paint();
@@ -126,6 +127,11 @@ export async function mount(el,{role}={}){
     try{ await fn(); }catch(e){ say(errMsg(e),true); }
     S.busy=false; btn.disabled=false;
   }
+  root.addEventListener('input',(e)=>{   // (v9.569) فلتر اسم التسميع (عرض/إخفاء بس)
+    if(e.target.id!=='gtFilter') return;
+    const q=e.target.value.trim();
+    root.querySelectorAll('#gtList .row').forEach(r=>{ r.style.display=!q||r.dataset.name.includes(q)?'':'none'; });
+  });
   root.addEventListener('click',(e)=>{
     const t=e.target.closest('[data-a]'); if(!t||t.disabled) return; const a=t.dataset.a;
     if(a==='json') run(async()=>{ const d=await dump(); download(`نسخة_خدمة_إعدادي_${stamp()}.json`,JSON.stringify(d),'application/json'); try{ localStorage.setItem('lastBackup',new Date().toISOString()); }catch(x){} say('تم تنزيل النسخة ✅'); paint(); },t);
@@ -180,14 +186,23 @@ export async function mount(el,{role}={}){
     },t);
     // (v9.568) بار «أهدافي»
     else if(a==='glTab'){ glTab=t.dataset.g; say(''); showGl(); }
-    // (v9.567) الاعتماد
-    else if(a==='gaOne') run(gaRun('owner_goal_approve',{p_items:[{key:t.dataset.k,week:t.dataset.w}],p_bulk:false},(r)=>r.count?`تم الاعتماد ✅ (${r.coupons} كوبون)`:'ماتصرفش: معتمد قبل كده أو الشرط مش متحقق دلوقتي.'),t);
+    // (v9.567 + v9.569 mission-aware) الاعتماد
+    else if(a==='gaOne') run(gaRun('owner_goal_approve',{p_items:[{key:t.dataset.k,mission:t.dataset.mission,period:t.dataset.period}],p_bulk:false},(r)=>r.count?`تم الاعتماد ✅ (${r.coupons} كوبون)`:'ماتصرفش: معتمد قبل كده أو الشرط مش متحقق دلوقتي.'),t);
     else if(a==='gaAll'){
       const l=gaBulk(S.pending);
-      if(confirm(`اعتماد ${l.length} بإجمالي ${l.reduce((s,x)=>s+x.coupons,0)} كوبون؟`)) run(gaRun('owner_goal_approve',{p_items:l.map(x=>({key:x.student_key,week:x.week})),p_bulk:true},(r)=>`تم اعتماد ${r.count} (${r.coupons} كوبون) ✅`),t);
+      if(confirm(`اعتماد ${l.length} بإجمالي ${l.reduce((s,x)=>s+x.coupons,0)} كوبون؟`)) run(gaRun('owner_goal_approve',{p_items:l.map(x=>({key:x.student_key,mission:x.mission,period:x.period})),p_bulk:true},(r)=>`تم اعتماد ${r.count} (${r.coupons} كوبون) ✅`),t);
     }
-    else if(a==='gaNo'){ if(confirm('رفض المهمة دي؟')) run(gaRun('owner_goal_reject',{p_key:t.dataset.k,p_week:t.dataset.w},()=>'تم الرفض'),t); }
+    else if(a==='gaNo'){ if(confirm('رفض المهمة دي؟')) run(
+      t.dataset.mission==='chapters'
+        ? gaRun('owner_goal_reject',{p_key:t.dataset.k,p_week:t.dataset.period},()=>'تم الرفض')
+        : gaRun('owner_goal_reject2',{p_key:t.dataset.k,p_mission:t.dataset.mission,p_period:t.dataset.period},()=>'تم الرفض')
+      ,t); }
     else if(a==='gaVoid'){ if(confirm('إلغاء الاعتماد وخصم الكوبونات؟')) run(gaRun('owner_goal_void',{p_id:t.dataset.id,p_reason:'إلغاء اعتماد مهمة'},()=>'تم الإلغاء'),t); }
+    // (v9.569) تسميع — منح مباشر
+    else if(a==='gtGrant'){ if(confirm(`تعليم التسميع لـ${t.dataset.name}؟ الكوبونات هتصرف فورًا.`)) run(async()=>{
+        try{ const r=await api('/rest/v1/rpc/owner_grant_tasmee',{method:'POST',body:{p_profile_id:t.dataset.pid}}); await loadAwards(); say(`تم ✅ اتصرف ${r.coupons} كوبون لـ${r.name}`); paint(); }
+        catch(x){ const m=(x.body&&x.body.message)||''; say(m==='already_granted'?'اتصرفله التسميع قبل كده في نفس الفترة.':m==='mission_inactive'?'مهمة التسميع مش مفعّلة دلوقتي.':errMsg(x),true); return; }
+      },t); }
     // (v9.564) «أهدافي»
     else if(a==='glSaveSettings') run(async()=>{
       const active=$('#glOn').checked, wa=$('#glWa').value.trim();
