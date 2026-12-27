@@ -73,6 +73,28 @@ begin
   assert exists(select 1 from jsonb_array_elements(j) e where e->>'mission'='book' and e->>'book_title'='سفر تجربة'), 'history book_title';
   assert exists(select 1 from jsonb_array_elements(j) e where e->>'mission'='tasmee' and e->>'status'='approved'), 'history tasmee';
 
+  -- (v9.570) التاريخ في السجل + rev
+  assert exists(select 1 from jsonb_array_elements(public.owner_goal_history()) e where e->>'mission'='tasmee' and e->>'approved_at' is not null), 'approved_at';
+  declare cfg_before text; n_before bigint;
+  begin
+    select value into cfg_before from app_meta where key='goal_missions';
+    select count(*) into n_before from audit_log where action='owner_save_goal_missions';
+    begin perform public.owner_save_goal_missions('{"rev":99,"stop_all":true,"missions":{}}'); raise exception 'NOT_BLOCKED_STALE';
+    exception when sqlstate 'P0001' then if sqlerrm<>'stale_config' then raise; end if; end;
+    begin perform public.owner_save_goal_missions('{"stop_all":true,"missions":{}}'); raise exception 'NOT_BLOCKED_NOREV';
+    exception when sqlstate 'P0001' then if sqlerrm<>'stale_config' then raise; end if; end;
+    assert (select value from app_meta where key='goal_missions')=cfg_before, 'stale: no write';
+    assert (select count(*) from audit_log where action='owner_save_goal_missions')=n_before, 'stale: no audit';
+    assert (public.owner_save_goal_missions('{"rev":0,"stop_all":false,"missions":{}}')->>'rev')::int=1, 'rev bump';
+  end;
+  -- (v9.570) المخدوم يشوف صفوفه فقط (pa بهوية صاحبه)، وملف غيره مرفوض
+  perform set_config('request.jwt.claims',json_build_object('role','authenticated','sub',(select auth_uid from profiles where id=pa))::text,true);
+  assert jsonb_array_length(public.get_my_goal_awards(pa))>0, 'my awards';
+  assert not exists(select 1 from jsonb_array_elements(public.get_my_goal_awards(pa)) e where e->>'mission'='tasmee'), 'no foreign rows';
+  begin perform public.get_my_goal_awards(pb); raise exception 'NOT_BLOCKED_FOREIGN';
+  exception when insufficient_privilege then null; end;
+  assert not has_function_privilege('anon','public.get_my_goal_awards(uuid)','execute'), 'anon denied';
+
   perform set_config('request.jwt.claims','{"role":"authenticated","app_metadata":{"role":"student"}}',true);
   begin perform public.owner_goal_approve(j,false); raise exception 'NOT_BLOCKED';
   exception when insufficient_privilege then null; end;

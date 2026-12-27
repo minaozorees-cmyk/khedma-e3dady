@@ -42,4 +42,25 @@ assert.match(sql,/create or replace function public\.goal_candidates\(\)/);
 assert.match(sql,/create or replace function public\.goal_award_of\(p_key text, p_ids uuid\[\], p_week date\)/);
 assert.match(sql,/create or replace function public\.owner_goal_reject\(p_key text, p_week date\)/);
 assert.match(sql,/create or replace function public\.owner_goal_void\(p_id uuid, p_reason text\)/);
+// (v9.570)
+assert.doesNotMatch(M.describe({key:'score',base:1}),/10\/10/);
+assert.equal(M.stamp('2026-12-27T14:23:00Z'),'27/12 · 04:23 م');
+assert.match(M.skewText({ahead:1440}),/مقدّمة ~24 ساعة/);
+assert.match(M.skewText({late:7200}),/5 يوم/);
+assert.equal(M.skewText(null),'توقيت غير مطابق');
+const aw={mission:'chapters',period:'2026-12-27',status:'approved',coupons:50,approved_at:'2026-12-29T10:00:00Z'};
+const data={today:day,stop_all:false,missions:{chapters:[{from:'2026-12-27',active:true,base:3,coupons:50}]},done:3,awards:[aw]};
+assert.match(M.missionsHtml(M.visibleMissions(data)),/تمت الموافقة · 29\/12 · 50/);
+assert.doesNotMatch(M.missionsHtml(M.visibleMissions(data)),/آخر الموافقات/);
+assert.match(M.missionsHtml(M.visibleMissions({...data,stop_all:true})),/آخر الموافقات/);
+assert.match(M.awardText({...aw,status:'voided',voided_at:'2026-12-30T10:00:00Z'}),/ملغاة/);
+const real=Date.now; Date.now=()=>Date.parse('2026-12-31T10:00:00Z');   // ساعة مقدمة يوم واحد
+assert.match(M.missionsHtml(M.visibleMissions(data)),/اضبط ساعة الجهاز/);
+Date.now=()=>Date.parse('2026-12-30T10:00:00Z');
+assert.doesNotMatch(M.missionsHtml(M.visibleMissions(data)),/اضبط ساعة الجهاز/);
+Date.now=real;
+assert.match(sql,/create or replace function public\.get_my_goal_awards\(p_profile uuid\)/);
+assert.match(sql,/revoke all on function public\.get_my_goal_awards\(uuid\) from public, anon;/);
+assert.match(sql,/limit 200\) x\);/);
+assert.match(readFileSync(new URL('../supabase/goal_missions.sql',import.meta.url),'utf8'),/stale_config[\s\S]*insert into public\.app_meta/);
 console.log('✓ missions-awards');
