@@ -20,7 +20,7 @@ declare m jsonb;
 begin
   if public.my_role()<>'owner' then raise exception 'not_owner' using errcode='42501'; end if;
   select value::jsonb into m from public.app_meta where key='goal_missions';
-  return coalesce(m,'{}'::jsonb) || jsonb_build_object('today',(now() at time zone 'Africa/Cairo')::date);
+  return coalesce(m,'{}'::jsonb) || jsonb_build_object('rev',coalesce((m->>'rev')::int,0),'today',(now() at time zone 'Africa/Cairo')::date);
 end $$;
 
 create or replace function public.owner_save_goal_missions(p_config jsonb) returns jsonb
@@ -33,6 +33,10 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('goal_missions',0));
   nxt := to_char(d + (7 - extract(dow from d)::int),'YYYY-MM-DD');   -- الأحد الجاي
   select value::jsonb into m from public.app_meta where key='goal_missions';
+  -- (v9.570) رفض الحفظ من فورم قديم — قبل أي كتابة
+  if (p_config->>'rev') is null or (p_config->>'rev')::int <> coalesce((m->>'rev')::int,0) then
+    raise exception 'stale_config' using errcode='P0001';
+  end if;
   m := coalesce(m,'{}'::jsonb); ms := coalesce(m->'missions','{}'::jsonb); stops := coalesce(m->'stops','[]'::jsonb);
   stop := coalesce((p_config->>'stop_all')::boolean,false); was := coalesce((m->>'stop_all')::boolean,false);
   if stop and not was then
@@ -60,7 +64,7 @@ begin
     end if;
     ms := jsonb_set(ms, array[k], arr, true);
   end loop;
-  m := jsonb_build_object('stop_all',stop,'stops',stops,'missions',ms);
+  m := jsonb_build_object('stop_all',stop,'stops',stops,'missions',ms,'rev',coalesce((m->>'rev')::int,0)+1);
   insert into public.app_meta(key,value) values('goal_missions',m::text)
     on conflict (key) do update set value=excluded.value, updated_at=now();
   insert into public.audit_log(action,table_name,row_id,detail)

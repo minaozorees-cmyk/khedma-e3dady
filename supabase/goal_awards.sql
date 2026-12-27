@@ -136,6 +136,27 @@ language sql stable security definer set search_path=public as $$
   where fn.got>=bk.n
 $$;
 
+-- (v9.570) داخلية: سبب علم ⚠️ (دقائق). ahead = ساعة الجهاز مقدّمة · late = النتيجة اترفعت متأخرة. للعرض فقط — دوال المرشحين زي ما هي.
+create or replace function public.goal_suspect_detail(p_ids uuid[], p_mission text, p_period text) returns jsonb
+language sql stable security definer set search_path=public as $$
+  with fp as (select distinct on (r.profile_id,r.book_id,r.chapter_num) r.book_id,r.chapter_num,r.attempted_at,r.created_at,r.attempt_no,r.score,r.total
+              from results r where r.profile_id=any(p_ids) order by r.profile_id,r.book_id,r.chapter_num,r.attempt_no),
+  src as (
+    select u.attempted_at,u.created_at from (select distinct on (book_id,chapter_num) * from fp order by book_id,chapter_num,attempted_at) u
+     where p_mission='chapters'
+    union all
+    select r.attempted_at,r.created_at from results r where p_mission='score' and r.profile_id=any(p_ids) and r.attempt_no=1 and r.score=r.total
+    union all
+    select f.attempted_at,f.created_at from fp f where p_mission='book' and f.book_id=p_period),
+  x as (select attempted_at-created_at d from src
+        where case when p_mission='book' then true else
+          to_char((attempted_at at time zone 'Africa/Cairo')::date - extract(dow from (attempted_at at time zone 'Africa/Cairo')::date)::int,'YYYY-MM-DD')=p_period end)
+  select jsonb_build_object(
+    'ahead', (max(extract(epoch from d)) filter (where d > interval '15 minutes')/60)::int,
+    'late',  (max(extract(epoch from -d)) filter (where -d > interval '48 hours')/60)::int)
+  from x
+$$;
+
 -- (v9.569) جسم الدالة اتعدّل (نفس التوقيع بدون أي أرجيومنت): دمج chapters (زي ما هي بالظبط) + score + book جديدين.
 -- كل صف دلوقتي فيه mission + period (نص دايمًا) + week (= period لو أسبوعي، أو period نفسه لو كود سفر — توافق خلفي
 -- مع awardsHtml القديمة اللي بتقرا x.week بدون شرط، فمتعملش throw/undefined حتى قبل ما الـSW يحدّث).
@@ -145,18 +166,21 @@ begin
   if public.my_role()<>'owner' then raise exception 'not_owner' using errcode='42501'; end if;
   return
     (select coalesce(jsonb_agg(to_jsonb(c)-'ids'
-            || jsonb_build_object('mission','chapters','period',to_char(c.week,'YYYY-MM-DD'))
+            || jsonb_build_object('mission','chapters','period',to_char(c.week,'YYYY-MM-DD'),
+              'skew',case when c.suspect then public.goal_suspect_detail(c.ids,'chapters',to_char(c.week,'YYYY-MM-DD')) end)
             order by c.week desc, c.student_name),'[]'::jsonb)
      from public.goal_candidates() c where (public.goal_award_of(c.student_key,c.ids,c.week)).id is null)
     ||
     (select coalesce(jsonb_agg(to_jsonb(c)-'ids'
-            || jsonb_build_object('mission','score','period',to_char(c.week,'YYYY-MM-DD'))
+            || jsonb_build_object('mission','score','period',to_char(c.week,'YYYY-MM-DD'),
+              'skew',case when c.suspect then public.goal_suspect_detail(c.ids,'score',to_char(c.week,'YYYY-MM-DD')) end)
             order by c.week desc, c.student_name),'[]'::jsonb)
      from public.goal_score_candidates() c
      where (public.goal_award_lookup(c.student_key,c.ids,to_char(c.week,'YYYY-MM-DD'),'score')).id is null)
     ||
     (select coalesce(jsonb_agg(to_jsonb(c)-'ids'
-            || jsonb_build_object('mission','book','period',c.book_id,'week',c.book_id)
+            || jsonb_build_object('mission','book','period',c.book_id,'week',c.book_id,
+              'skew',case when c.suspect then public.goal_suspect_detail(c.ids,'book',c.book_id) end)
             order by c.student_name),'[]'::jsonb)
      from public.goal_book_candidates() c
      where (public.goal_award_lookup(c.student_key,c.ids,c.book_id,'book')).id is null);
@@ -170,10 +194,12 @@ begin
   return (select coalesce(jsonb_agg(x),'[]'::jsonb) from (
     select a.id, a.mission, a.student_key, a.student_name, a.grade, a.period as week, a.coupons, a.chapters,
       bk.title as book_title,
-      case when a.status='approved' and l.voided_at is not null then 'voided' else a.status end as status
+      case when a.status='approved' and l.voided_at is not null then 'voided' else a.status end as status,
+      l.created_at as approved_at,
+      coalesce(l.voided_at, case when a.status='voided' then a.updated_at end) as voided_at   -- (v9.570)
     from goal_awards a left join coupon_ledger l on l.id=a.ledger_id
       left join books bk on a.mission='book' and bk.id=a.period
-    order by a.updated_at desc limit 100) x);
+    order by a.updated_at desc limit 200) x);
 end $$;
 
 -- p_items: [{key,week}] (قديم = chapters) أو [{key,mission,period}] (جديد — mission اختياري، افتراضي 'chapters').
@@ -334,7 +360,33 @@ begin
   return jsonb_build_object('ok',true);
 end $$;
 
+-- (v9.570) المخدوم: اعتماداته هو فقط (المرفوض لا يظهر). نفس الاسم في أكتر من صف → فاضية (زي my_coupon_balance).
+create or replace function public.get_my_goal_awards(p_profile uuid) returns jsonb
+language plpgsql stable security definer set search_path=public as $$
+declare v_key text;
+begin
+  select name_norm into v_key from public.profiles
+    where id=p_profile and auth_uid=auth.uid() and deleted_at is null and archived_at is null;
+  if v_key is null then raise exception 'not_your_profile' using errcode='42501'; end if;
+  if (select count(distinct grade) from public.profiles where name_norm=v_key and deleted_at is null and archived_at is null)>1 then
+    return '[]'::jsonb;
+  end if;
+  return (select coalesce(jsonb_agg(x),'[]'::jsonb) from (
+    select a.mission, a.period, a.coupons, bk.title as book_title,
+      case when a.status='voided' or l.voided_at is not null then 'voided' else 'approved' end as status,
+      l.created_at as approved_at,
+      coalesce(l.voided_at, case when a.status='voided' then a.updated_at end) as voided_at
+    from goal_awards a left join coupon_ledger l on l.id=a.ledger_id
+      left join books bk on a.mission='book' and bk.id=a.period
+    where (a.student_key=v_key or a.profile_id=p_profile) and a.status in ('approved','voided')
+    order by a.updated_at desc limit 100) x);
+end $$;
+
 revoke all on function public.goal_candidates() from public, anon, authenticated;
+-- (v9.570)
+revoke all on function public.goal_suspect_detail(uuid[],text,text) from public, anon, authenticated;
+revoke all on function public.get_my_goal_awards(uuid) from public, anon;
+grant execute on function public.get_my_goal_awards(uuid) to authenticated;
 revoke all on function public.goal_award_of(text,uuid[],date) from public, anon, authenticated;
 -- (v9.569)
 revoke all on function public.goal_award_lookup(text,uuid[],text,text) from public, anon, authenticated;
@@ -359,3 +411,8 @@ grant execute on function public.owner_goal_reject2(text,text,text), public.owne
 --
 -- drop function if exists public.owner_goal_pending(), public.owner_goal_history(), public.owner_goal_approve(jsonb,boolean),
 --   public.owner_goal_reject(text,date), public.owner_goal_void(uuid,text), public.goal_award_of(text,uuid[],date), public.goal_candidates();
+
+-- ===== ROLLBACK v9.570 → v9.569 =====
+-- 1) الأول: شغّل goal_awards.sql و goal_missions.sql بتوع v9.569 (يرجّعوا أجسام الدوال القديمة).
+-- 2) بعدها: drop function if exists public.get_my_goal_awards(uuid), public.goal_suspect_detail(uuid[],text,text);
+-- (مفيش جداول ولا أعمدة جديدة؛ الاعتمادات والكوبونات تفضل.)
