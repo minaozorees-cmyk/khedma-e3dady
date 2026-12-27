@@ -1,8 +1,8 @@
 // أدوات المالك (v9.6): نسخة احتياطية كاملة + ترقية الصفوف آخر السنة + (v9.24) زر تنشيط Supabase يدوياً. للمالك فقط (الحماية الفعلية: RLS + promote_grades).
 import {api,all,errMsg,fmt,dayDiff,SB} from '../../js/sapi.js';
 import {esc} from '../../js/consts.js';
-import {ICON_SET,en as glEn} from '../me/goals.js';   // (v9.564) «أهدافي»: نفس قائمة الأيقونات المسموحة
-import {ownerHtml as msHtml,readOwner as msRead,checkSave as msCheck,awardsHtml as gaHtml,bulkItems as gaBulk,tasmeeHtml as gtHtml} from '../me/missions.js';   // (v9.566 + v9.569 تسميع)
+import {ICON_SET,iconHtml,imgFallback,en as glEn} from '../me/goals.js';   // (v9.564) «أهدافي»: نفس قائمة الأيقونات المسموحة
+import {ownerHtml as msHtml,readOwner as msRead,checkSave as msCheck,awardsHtml as gaHtml,bulkItems as gaBulk,filterPending as gaFilter,tasmeeHtml as gtHtml} from '../me/missions.js';   // (v9.566 + v9.569 تسميع)
 const GR=['الأول الإعدادي','الثاني الإعدادي','الثالث الإعدادي'];
 const TABLES=[['profiles','id'],['results','id'],['sessions','id'],['book_opens','id'],['books','id'],['messages','id'],['message_targets','message_id,profile_id'],['message_reads','message_id,profile_id'],
   ['meetings','id'],['attendance','meeting_id,profile_id'],['followups','id'],['requests','id'],['audit_log','id'],['app_meta','key']];
@@ -18,13 +18,18 @@ const stamp=()=>new Date().toISOString().slice(0,10);
 
 const BANNER_DEFAULT='img/me/scene-header.webp';   // (v9.552) نفس صورة «حسابي» — تناسق الهوية
 const GL_ICON_LABEL={gift:'🎁 هدية',star:'⭐ نجمة',trophy:'🏆 كأس',crown:'👑 تاج',chest:'🧰 صندوق',laurel:'🌿 إكليل',target:'🎯 هدف','book-journey':'📘 كتاب'};   // (v9.564)
+// (v9.572) 8 صور مصغرة تحت قائمة الأيقونة — الضغط بيغيّر نفس القائمة
+function glPick(sel){
+  return `<div class="glpick" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${ICON_SET.map(k=>`<button type="button" data-a="glIcon" data-k="${k}" aria-label="${GL_ICON_LABEL[k]}" aria-pressed="${k===sel}" style="width:44px;height:44px;padding:4px;border-radius:12px;cursor:pointer;background:var(--bg-2);border:2px solid ${k===sel?'var(--gold)':'var(--line)'}">${iconHtml(k,true,30)}</button>`).join('')}</div>`;
+}
+const glMark=(sel)=>sel.parentNode.querySelectorAll('.glpick button').forEach(b=>{ const on=b.dataset.k===sel.value; b.style.borderColor=on?'var(--gold)':'var(--line)'; b.setAttribute('aria-pressed',on); });
 function glListHtml(gifts){   // (v9.564) صف تعديل لكل هدية: العنوان/الكوبونات/الأيقونة/الكمية/التفعيل + حفظ/حذف
   if(!gifts.length) return '<p class="hint">لسه مفيش هدايا مضافة.</p>';
   return [...gifts].sort((a,b)=>a.coupons-b.coupons).map(g=>`
     <div class="row gl-row" data-gid="${esc(g.id)}" style="display:block;margin-bottom:10px">
       <div class="fld"><label>اسم الهدية</label><input class="glt" value="${esc(g.title)}" maxlength="80"></div>
       <div class="fld"><label>الكوبونات</label><input class="glc" type="number" min="1" step="1" dir="ltr" value="${g.coupons}"></div>
-      <div class="fld"><label>الأيقونة</label><select class="gli">${ICON_SET.map(k=>`<option value="${k}" ${k===g.icon?'selected':''}>${esc(GL_ICON_LABEL[k]||k)}</option>`).join('')}</select></div>
+      <div class="fld"><label>الأيقونة</label><select class="gli">${ICON_SET.map(k=>`<option value="${k}" ${k===g.icon?'selected':''}>${esc(GL_ICON_LABEL[k]||k)}</option>`).join('')}</select>${glPick(ICON_SET.includes(g.icon)?g.icon:'gift')}</div>
       <div class="fld"><label>الكمية (فاضي = غير محدودة)</label><input class="gls" type="number" min="0" step="1" dir="ltr" value="${g.stock==null?'':g.stock}"></div>
       <label style="display:flex;align-items:center;gap:8px;margin:6px 0"><input class="gla" type="checkbox" ${g.active!==false?'checked':''}> ظاهرة للمخدومين</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" style="${SB}" data-a="glSaveGift">حفظ</button><button class="x" style="${SB}" data-a="glDelGift">🗑️ حذف نهائي</button></div>
@@ -34,7 +39,7 @@ export async function mount(el,{role}={}){
   if(role!=='owner'){ el.innerHTML='<div class="ph">هذه الصفحة للمالك فقط.</div>'; return; }
   const S={profiles:[],last:'',busy:false,banner:{url:'',enabled:false},goals:{active:false,whatsapp:'',gifts:[]},missions:null,pending:null,history:[],tasmeeProfiles:[]};
   const root=document.createElement('div'); root.className='gate'; root.style.maxWidth='720px'; el.innerHTML=''; el.appendChild(root);
-  const only=((arguments[1]||{}).only)||''; let glTab='gifts'; if(only) root.className='';   // (v9.568) قسم «أهدافي» في لوحة المالك
+  const only=((arguments[1]||{}).only)||''; let glTab='gifts', gaTab='all'; if(only) root.className='';   // (v9.568) قسم «أهدافي» في لوحة المالك
   const $=(s)=>root.querySelector(s), say=(t,bad)=>{ const m=$('#msg'); if(m) m.innerHTML=t?`<div class="${bad?'err':'hint'}">${esc(t)}</div>`:''; };
   const lbl=()=>{ const d=new Date(), y=d.getFullYear(); return d.getMonth()>=5?`${y}-${y+1}`:`${y-1}-${y}`; };   // السنة الدراسية المنتهية (تُعدَّل يدوياً)
   function paint(){
@@ -64,12 +69,12 @@ export async function mount(el,{role}={}){
         <h4 style="margin:16px 0 6px">إضافة هدية جديدة</h4>
         <div class="fld"><label for="glNTitle">اسم الهدية</label><input id="glNTitle" maxlength="80"></div>
         <div class="fld"><label for="glNCoupons">عدد الكوبونات المطلوب</label><input id="glNCoupons" type="number" min="1" step="1" dir="ltr"></div>
-        <div class="fld"><label for="glNIcon">الأيقونة (افتراضياً SVG جاهز؛ رفع صور حقيقية لاحقاً)</label><select id="glNIcon">${ICON_SET.map(k=>`<option value="${k}">${esc(GL_ICON_LABEL[k]||k)}</option>`).join('')}</select></div>
+        <div class="fld"><label for="glNIcon">الأيقونة</label><select id="glNIcon">${ICON_SET.map(k=>`<option value="${k}">${esc(GL_ICON_LABEL[k]||k)}</option>`).join('')}</select>${glPick(ICON_SET[0])}</div>
         <div class="fld"><label for="glNStock">الكمية المتاحة (سيبها فاضية = غير محدودة)</label><input id="glNStock" type="number" min="0" step="1" dir="ltr"></div>
         <div id="glErr" class="err"></div>
         <button class="btn" style="${SB}" data-a="glAdd">إضافة الهدية</button></div>
       <div data-gl="ms">${msHtml(S.missions,SB)}</div>
-      <div data-gl="ga">${gtHtml(S.missions,S.tasmeeProfiles,SB)}${gaHtml(S.pending,S.history,SB)}</div>
+      <div data-gl="ga">${gaBlock()}</div>
       <div class="card2"><b>🟢 تنشيط Supabase (Keep-Alive)</b>
         <p class="hint">${lastKA()?'آخر طلب يدوي من الجهاز ده: '+fmt(lastKA()):'لم يُرسل طلب يدوي من الجهاز ده.'}</p>
         <p class="hint">بيبعت طلب قراءة خفيف عشان المشروع المجاني ما يتوقفش لو فضل ٧ أيام من غير نشاط. الـGitHub Action بيعمله تلقائياً كل ٣ أيام، والزر ده للتأكد أو للطوارئ.</p>
@@ -95,6 +100,9 @@ export async function mount(el,{role}={}){
     root.querySelectorAll('[data-gl]').forEach(n=>{ n.style.display=n.dataset.gl===glTab?'':'none'; });
     root.querySelectorAll('[data-a="glTab"]').forEach(b=>b.classList.toggle('on',b.dataset.g===glTab));
   }
+  const gaBlock=()=>gaHtml(S.pending,S.history,SB,gaTab,gtHtml(S.missions,S.tasmeeProfiles,SB));   // (v9.572)
+  imgFallback(root);
+  root.addEventListener('change',(e)=>{ if(e.target.matches('.gli,#glNIcon')) glMark(e.target); });
   async function load(){
     try{
       S.profiles=await all('/rest/v1/profiles?select=id,grade,deleted_at,archived_at&order=id.asc');
@@ -191,10 +199,14 @@ export async function mount(el,{role}={}){
     },t);
     // (v9.568) بار «أهدافي»
     else if(a==='glTab'){ glTab=t.dataset.g; say(''); showGl(); }
+    else if(a==='gaTab'){   // إعادة رسم قسم الاعتماد بس، عشان اللي اتكتب في الأقسام التانية ما يضيعش
+      gaTab=t.dataset.g; say(''); const box=root.querySelector('[data-gl="ga"]'); box.innerHTML=gaBlock();
+      box.querySelector('.tabs2 .on')?.scrollIntoView({block:'nearest',inline:'nearest'}); }
+    else if(a==='glIcon'){ const sel=t.closest('.fld').querySelector('select'); sel.value=t.dataset.k; glMark(sel); }
     // (v9.567 + v9.569 mission-aware) الاعتماد
     else if(a==='gaOne') run(gaRun('owner_goal_approve',{p_items:[{key:t.dataset.k,mission:t.dataset.mission,period:t.dataset.period}],p_bulk:false},(r)=>r.count?`تم الاعتماد ✅ (${r.coupons} كوبون)`:'ماتصرفش: معتمد قبل كده أو الشرط مش متحقق دلوقتي.'),t);
     else if(a==='gaAll'){
-      const l=gaBulk(S.pending);
+      const l=gaBulk(gaFilter(S.pending,gaTab));
       if(confirm(`اعتماد ${l.length} بإجمالي ${l.reduce((s,x)=>s+x.coupons,0)} كوبون؟`)) run(gaRun('owner_goal_approve',{p_items:l.map(x=>({key:x.student_key,mission:x.mission,period:x.period})),p_bulk:true},(r)=>`تم اعتماد ${r.count} (${r.coupons} كوبون) ✅`),t);
     }
     else if(a==='gaNo'){ if(confirm('رفض المهمة دي؟')) run(
