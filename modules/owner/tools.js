@@ -182,7 +182,12 @@ export async function mount(el,{role}={}){
       const cfg=msRead(root), c=msCheck(S.missions,cfg);
       if(c.error){ say(c.error,true); return; }
       if(c.warn&&!confirm(c.warn)) return;
-      S.missions=await api('/rest/v1/rpc/owner_save_goal_missions',{method:'POST',body:{p_config:cfg}}); say('تم حفظ المهمات ✅'); paint();
+      try{ S.missions=await api('/rest/v1/rpc/owner_save_goal_missions',{method:'POST',body:{p_config:{...cfg,rev:S.missions&&S.missions.rev}}}); }
+      catch(x){   // (v9.570) فورم قديم
+        if(!x.body||x.body.message!=='stale_config') throw x;
+        S.missions=await api('/rest/v1/rpc/owner_get_goal_missions',{method:'POST',body:{}}); paint(); say('الإعدادات اتغيرت من صفحة أو جهاز تاني. حدّثتها لك — راجع وعدّل تاني.',true); return;
+      }
+      say('تم حفظ المهمات ✅'); paint();
     },t);
     // (v9.568) بار «أهدافي»
     else if(a==='glTab'){ glTab=t.dataset.g; say(''); showGl(); }
