@@ -19,8 +19,11 @@ export function versionFor(list,day){
   let hit=null; for(const v of Array.isArray(list)?list:[]) if(v&&v.from<=day&&(!hit||v.from>=hit.from)) hit=v; return hit;
 }
 export function visibleMissions(data,today=(data&&data.today)||cairoDate(Date.now())){
-  if(!data||data.stop_all) return [];
   const out=[];
+  if(!data) return out;
+  // (v9.570) تُلحق بنفس المصفوفة (goals.js بيمررها زي ما هي لـmissionsHtml)
+  out.awards=data.awards||[]; out.today=today; out.badClock=!!data.today&&cairoDate(Date.now())!==data.today;
+  if(data.stop_all) return out;
   for(const key of KEYS){
     const list=data.missions&&data.missions[key];
     const cur=versionFor(list,weekStart(today));
@@ -35,7 +38,7 @@ const many=(n,one,two,few,lot)=>n===1?one:n===2?two:n<=10?n+' '+few:n+' '+lot;
 export function describe(m){
   const n=target(m);
   if(m.key==='chapters') return n===1?'اقرا إصحاح واحد':'اقرا '+many(n,'','إصحاحين','إصحاحات','إصحاح')+' ورا بعض من نفس السفر';
-  if(m.key==='score') return 'خد الدرجة الكاملة 10/10 في '+many(n,'امتحان واحد','امتحانين','امتحانات','امتحان');
+  if(m.key==='score') return 'خد الدرجة الكاملة في '+many(n,'امتحان واحد','امتحانين','امتحانات','امتحان');
   if(m.key==='book') return 'خلّص '+many(n,'سفر كامل','سفرين كاملين','أسفار كاملة','سفر كامل');
   return 'سمّع آيات '+many(n,'سفر','سفرين','أسفار','سفر')+(m.note?' — '+m.note:'');
 }
@@ -64,20 +67,47 @@ export function bookProgress(rows,counts){
   for(const id of Object.keys(sets)){ const tot=counts&&counts[id]; if(tot&&sets[id].size>=tot) n++; }
   return n;
 }
-function progressHtml(m){
+// (v9.570) تواريخ الاعتماد بتوقيت القاهرة
+export function stamp(ts){
+  const t=Date.parse(ts); if(!Number.isFinite(t)) return '';
+  const p={}; for(const x of new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Cairo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:true}).formatToParts(new Date(t))) p[x.type]=x.value;
+  return `${p.day}/${p.month} · ${p.hour}:${p.minute} ${p.dayPeriod==='PM'?'م':'ص'}`;
+}
+const eventAt=(a)=>a.status==='voided'?a.voided_at:a.approved_at;
+export function awardText(a){
+  const d=stamp(eventAt(a)).split(' · ')[0];
+  return a.status==='voided'?'↩ ملغاة'+(d?' · '+d:''):'✅ تمت الموافقة'+(d?' · '+d:'')+` · ${Number(a.coupons)||0} 🪙`;
+}
+// اعتماد الفترة الحالية للكارت (chapters/score/tasmee). «إنهاء سفر» لكل سفر لوحده ← بيظهر في «آخر الموافقات».
+export function awardFor(m,awards,today){
+  if(m.starts||m.key==='book'||!today) return null;
+  const per=m.key==='tasmee'&&m.period==='once'?'once':weekStart(today);
+  return (awards||[]).find(a=>a.mission===m.key&&a.period===per)||null;
+}
+export function recentAwards(list,days=14){
+  const today=list.today; if(!today) return [];
+  const since=addDays(today,-days), shown=new Set(list.map(m=>awardFor(m,list.awards,today)).filter(Boolean));
+  return (list.awards||[]).filter(a=>{ const t=Date.parse(eventAt(a)); return !shown.has(a)&&Number.isFinite(t)&&cairoDate(t)>=since; })
+    .sort((a,b)=>Date.parse(eventAt(b))-Date.parse(eventAt(a)));
+}
+function progressHtml(m,award){
   if(m.starts) return '';
+  const got=award?`<small>${awardText(award)}</small>`:'';
+  if(m.key==='tasmee'&&got) return got;
   if(m.key==='tasmee') return '<small>⏳ في انتظار تعليم المسؤول</small>';
   if(m.key!=='chapters'&&m.key!=='score'&&m.key!=='book') return '';
-  if(m.done==null) return '<small>تعذّر تحديث تقدمك — افتح النت وجرّب تاني</small>';
+  if(m.done==null) return got||'<small>تعذّر تحديث تقدمك — افتح النت وجرّب تاني</small>';
   const n=target(m), d=Math.min(m.done,n);
   const label=m.key==='chapters'?`📖 ${d} من ${n} هذا الأسبوع`:m.key==='score'?`📖 ${d} من ${n} امتحان كامل هذا الأسبوع`:`🏁 ${d} من ${n} أسفار مكتملة`;
   const doneMsg=m.key==='book'?'✅ وصلت للهدف! الصرف باعتماد المسؤول لكل سفر خلصته':'✅ كملت! الكوبونات تنزل بعد مراجعة المسؤول';
-  return `<small>${label}</small><span style="display:block;height:6px;background:#1E293B;border-radius:6px"><span style="display:block;height:6px;width:${Math.round(d*100/n)}%;background:#22C55E;border-radius:6px"></span></span>${d>=n?`<small>${doneMsg}</small>`:''}`;
+  return `<small>${label}</small><span style="display:block;height:6px;background:#1E293B;border-radius:6px"><span style="display:block;height:6px;width:${Math.round(d*100/n)}%;background:#22C55E;border-radius:6px"></span></span>${got||(d>=n?`<small>${doneMsg}</small>`:'')}`;
 }
 
 export function missionsHtml(list){
-  if(!list.length) return '';
-  return `<div class="gl-ms"><h4>🎯 مهامي</h4>${list.map(m=>`<div class="gl-m"><span class="gl-ic">${META[m.key].icon}</span><span class="gl-tx"><b>${esc(describe(m))}</b><small>${esc(periodText(m))} · 🪙 ${Number(m.coupons)||0} كوبون</small>${m.starts?`<small>تبدأ الأحد ${dm(m.starts)}</small>`:''}${progressHtml(m)}</span></div>`).join('')}${list.some(m=>m.key==='tasmee'&&!m.starts)?'<small class="gl-note">مهمة التسميع بيعلّمها المسؤول بعد ما يسمّعلك.</small>':''}</div>`;
+  const recent=recentAwards(list);
+  if(!list.length&&!recent.length&&!list.badClock) return '';
+  const what=(x)=>x.mission==='book'?`سفر «${esc(x.book_title||x.period)}»`:x.period==='once'?META[x.mission].title:`${META[x.mission].title} · أسبوع ${dm(x.period)}`;
+  return `<div class="gl-ms"><h4>🎯 مهامي</h4>${list.badClock?'<small class="gl-note">⚠️ تاريخ الموبايل مش مظبوط — اضبط ساعة الجهاز.</small>':''}${list.map(m=>`<div class="gl-m"><span class="gl-ic">${META[m.key].icon}</span><span class="gl-tx"><b>${esc(describe(m))}</b><small>${esc(periodText(m))} · 🪙 ${Number(m.coupons)||0} كوبون</small>${m.starts?`<small>تبدأ الأحد ${dm(m.starts)}</small>`:''}${progressHtml(m,awardFor(m,list.awards,list.today))}</span></div>`).join('')}${list.some(m=>m.key==='tasmee'&&!m.starts)?'<small class="gl-note">مهمة التسميع بيعلّمها المسؤول بعد ما يسمّعلك.</small>':''}${recent.length?`<h4>آخر الموافقات</h4>${recent.map(x=>`<div class="gl-m"><span class="gl-ic">${META[x.mission].icon}</span><span class="gl-tx"><b>${what(x)}</b><small>${awardText(x)}</small></span></div>`).join('')}`:''}</div>`;
 }
 
 export async function fetchMissions(pid){
@@ -101,6 +131,11 @@ async function fetchProgress(data,pid,signal){
     if(tk){
       const r=await fetch(`${BASE}/rest/v1/results?profile_id=eq.${encodeURIComponent(pid)}&attempt_no=eq.1&select=book_id,chapter_num,score,total,attempted_at&limit=3000`,{headers:{apikey:KEY,Authorization:'Bearer '+tk},signal,cache:'no-store'});
       if(r.ok) rows=await r.json();
+      // (v9.570) اعتماداتي؛ أي فشل (أو SQL لسه ما اتشغلش) يسيبها فاضية
+      try{
+        const g=await fetch(BASE+'/rest/v1/rpc/get_my_goal_awards',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+tk,'Content-Type':'application/json'},body:JSON.stringify({p_profile:pid}),signal,cache:'no-store'});
+        if(g.ok) data.awards=await g.json();
+      }catch(e){}
     }
   }catch(e){}
   data.done=rows?bestRun(rows,data.today):null;
@@ -115,6 +150,14 @@ async function fetchProgress(data,pid,signal){
 
 // ===== (v9.567) اعتماد المالك ===== (v9.569: مدعّمة بـ mission لثلاثة أنواع — chapters/score/book؛ تسميع في tasmeeHtml تحت)
 export const bulkItems=(p)=>(p||[]).filter(x=>!x.suspect);
+// (v9.570) سبب علم التوقيت
+const span=(min)=>min<60?min+' دقيقة':min<2880?Math.round(min/60)+' ساعة':Math.round(min/1440)+' يوم';
+export function skewText(s){
+  const out=[];
+  if(s&&s.ahead) out.push('ساعة الجهاز مقدّمة ~'+span(s.ahead));
+  if(s&&s.late) out.push('اترفعت بعد الحل بـ'+span(s.late)+' (أوفلاين أو ساعة متأخرة)');
+  return out.join(' · ')||'توقيت غير مطابق';
+}
 export function awardsHtml(pending,history,SB){
   if(!pending) return '<div class="card2"><b>✅ اعتماد المهمات</b><p class="hint">شغّل supabase/goal_awards.sql الأول، أو تأكد من النت.</p></div>';
   const bulk=bulkItems(pending), total=bulk.reduce((s,x)=>s+x.coupons,0);
@@ -124,13 +167,13 @@ export function awardsHtml(pending,history,SB){
   const line=(x)=>x.mission==='book'?`سفر «${esc(x.book_title||x.period)}» مكتمل · ${x.chapters} إصحاح`
     :x.mission==='score'?`أسبوع ${dm(x.period)} · ${x.chapters} امتحان كامل (المطلوب ${x.need})`
     :`أسبوع ${dm(x.period)} · ${x.chapters} إصحاحات (المطلوب ${x.need})`;
-  const flags=(x)=>`${x.suspect?'<br><small>⚠️ توقيت غير مطابق — راجع قبل الاعتماد</small>':''}${x.accounts>1?'<br><small>⚠️ الاسم على أكتر من حساب</small>':''}${x.had_stop?'<br><small>ℹ️ الأسبوع ده كان فيه إيقاف</small>':''}`;
+  const flags=(x)=>`${x.suspect?`<br><small>⚠️ ${skewText(x.skew)} — راجع قبل الاعتماد</small>`:''}${x.accounts>1?'<br><small>⚠️ الاسم على أكتر من حساب</small>':''}${x.had_stop?'<br><small>ℹ️ الأسبوع ده كان فيه إيقاف</small>':''}`;
   const dd=(x,period)=>`data-k="${esc(x.student_key)}" data-mission="${x.mission}" data-period="${esc(period??x.period)}"`;
   return `<div class="card2"><b>✅ اعتماد المهمات (${pending.length})</b>
     ${bulk.length?btn('gaAll',`اعتماد الكل: ${bulk.length} · ${total} كوبون`,''):''}
     ${pending.map(x=>row(`<b>${esc(x.student_name)}</b> · ${esc(x.grade||'')} · ${META[x.mission].icon}<br><small>${line(x)} · ${x.coupons} 🪙</small>${flags(x)}`,
       btn('gaOne','اعتماد',dd(x))+btn('gaNo','رفض',dd(x)))).join('')||'<p class="hint">مفيش حاجة مستنية.</p>'}
-    <details><summary>السجل (${(history||[]).length})</summary>${(history||[]).map(h=>row(`${esc(h.student_name)} · ${h.mission==='book'?'سفر «'+esc(h.book_title||h.week)+'»':'أسبوع '+dm(h.week)} · ${h.coupons} 🪙 · ${names[h.status]}`,
+    <details><summary>السجل (${(history||[]).length})</summary>${(history||[]).map(h=>row(`${esc(h.student_name)} · ${h.mission==='book'?'سفر «'+esc(h.book_title||h.week)+'»':'أسبوع '+dm(h.week)} · ${h.coupons} 🪙 · ${names[h.status]}${h.approved_at?`<br><small>اعتُمد ${stamp(h.approved_at)}</small>`:''}${h.status==='voided'&&h.voided_at?`<br><small>اتلغى ${stamp(h.voided_at)}</small>`:''}`,
       h.status==='approved'?btn('gaVoid','إلغاء',`data-id="${h.id}"`):btn('gaOne','اعتماد تاني',dd(h,h.week)))).join('')}</details></div>`;
 }
 
