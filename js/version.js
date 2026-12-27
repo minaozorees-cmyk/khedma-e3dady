@@ -59,4 +59,5 @@
 //   owner_grant_tasmee/owner_goal_reject2 + جسم owner_goal_pending/owner_goal_history/owner_goal_approve اتعدّل
 //   ليدمج الثلاثة — goal_candidates/goal_award_of/owner_goal_reject/owner_goal_void زي ما هم بالظبط بدون أي لمس).
 // (v9.570) «أهدافي»: تاريخ الاعتماد + «تمت الموافقة» + سبب علم التوقيت + تحذير الساعة + rev لحفظ المهمات.
-export const APP_VERSION='v9.570';
+// (v9.571) دمج نسخ المهمات المكررة + إيقاف «إنهاء سفر» + حفظ فرق ساعة السيرفر لمواعيد الإصحاحات.
+export const APP_VERSION='v9.571';

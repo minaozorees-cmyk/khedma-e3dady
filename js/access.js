@@ -18,11 +18,12 @@ export async function load(){
   try{ const c=await db.get('accessCache'); if(c&&typeof c==='object') map=c; }catch(e){}
   try{ const h=await db.get('accessHashes'); if(h&&typeof h==='object'){ hashes=h.m||{}; hashesAt=h.at||0; } }catch(e){}
   try{ const u=await db.get('accessUnlocked'); if(u&&typeof u==='object') unl=u; }catch(e){}
+  try{ const o=await db.getRaw('dev:accessOff'); if(o&&Number.isFinite(o.off)&&Date.now()>=o.at-60000) off=o.off; }catch(e){}   // (v9.571) آخر فرق محفوظ عن ساعة السيرفر (يتهمل لو ساعة الجهاز رجعت لورا)
 }
 // من السيرفر (لو فشل جزء نبقي على كاشه). يرجع true لو وصلت بيانات جديدة (مواعيد أو بصمات). استبدال كامل للقايمتين (الإلغاء بيتشال).
 export async function refresh(){
   const [rows,hs,sn]=await Promise.all([SY.accessSyncTimes(),SY.accessSyncCodes(),SY.serverNow()]);
-  off=sn==null?0:sn-Date.now();
+  if(sn!=null){ off=sn-Date.now(); try{ await db.setRaw('dev:accessOff',{off,at:Date.now()}); }catch(e){} }   // (v9.571) أوفلاين: سيب الفرق المحفوظ
   let got=false;
   if(Array.isArray(rows)){ map=build(rows); got=true; try{ await db.set('accessCache',map); }catch(e){} }
   if(Array.isArray(hs)){ hashes=buildH(hs); hashesAt=Date.now(); got=true; try{ await db.set('accessHashes',{m:hashes,at:hashesAt}); }catch(e){} }
