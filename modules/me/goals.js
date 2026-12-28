@@ -79,23 +79,46 @@ function tileHtml(goals,balance){
 export function tagHtml(status){
   return status==='done'?'<span class="gl-tag gl-done">✅ جاهزة</span>':status==='current'?'<span class="gl-tag gl-cur">🎯 هدفك الحالي</span>':status==='soldout'?'<span class="gl-tag gl-soldout">🚫 نفدت الكمية</span>':'<span class="gl-tag gl-locked">🔒 لسه بعيدة</span>';
 }
-function stationHtml(g,status,balance,useImg){
-  const tag=tagHtml(status);
-  const sub=status==='done'?'اضغط لطلبها':status==='soldout'?'كلم خادمك لما يتوفر منها':status==='current'?'فاضلك '+en(remaining(g,balance))+' كوبون':'يحتاج '+en(remaining(g,balance))+' كوبون';
-  return `<button type="button" class="gl-st gl-${status}" data-gid="${esc(g.id)}"><span class="gl-ic">${iconHtml(g.icon,useImg)}</span><span class="gl-tx"><b>${esc(g.title)}</b><small>${esc(en(g.coupons))} كوبون</small>${tag}<small class="gl-sub">${esc(sub)}</small></span></button>`;
+// (v9.577) شكل «مسارك الخاص نحو الجوائز»: المحطة i من تحت لفوق، والمسار يطول بعدد الهدايا
+const STEP=132;
+export function journeyLayout(n){
+  const H=n*STEP+58, pts=[{x:180,y:H-12}];
+  for(let i=0;i<n;i++) pts.push({x:i===n-1?180:i%2?70:290,y:H-90-i*STEP-(i===n-1?60:0)});
+  const d=pts.slice(1).reduce((d,p,i)=>{ const q=pts[i], m=(p.y+q.y)/2; return d+` C ${q.x} ${m}, ${p.x} ${m}, ${p.x} ${p.y}`; },`M ${pts[0].x} ${pts[0].y}`);
+  return {H,pts:pts.slice(1),d};
+}
+// نسبة إضاءة المسار (0..1): كل وصلة = هدية
+export function pathRatio(gifts,balance){
+  let prev=0;
+  for(let i=0;i<gifts.length;i++){
+    const c=gifts[i].coupons;
+    if(balance<c) return (i+Math.max(0,balance-prev)/(c-prev||1))/gifts.length;
+    prev=c;
+  }
+  return gifts.length?1:0;
+}
+function stationHtml(g,status,balance,useImg,p,top){
+  const sub=status==='done'?'اضغط لطلبها':status==='soldout'?'كلم خادمك لما يتوفر منها':'فاضلك '+en(remaining(g,balance))+' كوبون';
+  const side=top?'top':p.x>180?'r':'l';
+  return `<button type="button" class="gl-st gl-${status} gl-${side}" data-gid="${esc(g.id)}" style="top:${p.y-32}px"><span class="gl-node"><span class="gl-ic">${iconHtml(g.icon,useImg)}</span><em>${esc(en(g.coupons))} كوبون</em></span><span class="gl-tx">${tagHtml(status)}<b>${esc(g.title)}</b><small>${esc(sub)}</small><span class="gl-prog"><i style="width:${Math.min(100,Math.round(balance/g.coupons*100))}%"></i></span><small class="gl-num">${esc(en(Math.min(balance,g.coupons)))} من ${esc(en(g.coupons))}</small></span></button>`;
 }
 
-function overlayHtml(goals,balance,profile){
-  const nextId=nextGoalId(goals.gifts,balance);
-  const stations=[...goals.gifts].reverse().map(g=>stationHtml(g,statusOf(g,balance,nextId),balance,goals.useImg)).join('');
-  const top=goals.gifts.length?goals.gifts[goals.gifts.length-1].coupons:1;
-  const pct=Math.max(2,Math.min(100,Math.round(balance/Math.max(1,top)*100)));
+export function overlayHtml(goals,balance){
+  const gifts=goals.gifts, n=gifts.length, nextId=nextGoalId(gifts,balance), next=gifts.find(x=>x.id===nextId);
+  const max=n?gifts[n-1].coupons:1, pct=n?Math.min(100,Math.round(balance/max*100)):0, got=gifts.filter(g=>balance>=g.coupons).length;
+  const L=journeyLayout(n), off=1000-Math.round(pathRatio(gifts,balance)*1000);
+  const path=(c,extra='')=>`<path class="${c}" d="${L.d}" ${extra}/>`, lit=`pathLength="1000" stroke-dasharray="1000" stroke-dashoffset="${off}"`;
+  const track=n?`<div class="gl-track" style="height:${L.H}px"><svg viewBox="0 0 360 ${L.H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="glGrad" gradientUnits="userSpaceOnUse" x1="0" y1="${L.H}" x2="0" y2="0"><stop offset="0" stop-color="#00F0FF"/><stop offset=".35" stop-color="#FFD700"/><stop offset=".65" stop-color="#A855F7"/><stop offset="1" stop-color="#FF007F"/></linearGradient></defs>${path('gl-dim')}${path('gl-flow')}${off<1000?path('gl-lit',lit)+path('gl-core',lit):''}</svg>${gifts.map((g,i)=>stationHtml(g,statusOf(g,balance,nextId),balance,goals.useImg,L.pts[i],i===n-1)).join('')}</div>`
+    :'<div class="gl-track"><p class="gl-empty">لسه ماحددش خادمك هدايا على الخط ده.</p></div>';
+  const line=next?`باقي ${en(remaining(next,balance))} كوبون لـ «${next.title}»`:n?(got===n?'وصلت لقمة الجوائز 👑':'الهدايا الباقية نفدت دلوقتي'):'الهدايا لسه ما اتضافتش';
+  const tasks=missionsHtml(goals.missions||[]);
   return `<div class="gl-wrap" dir="rtl">
-    <div class="gl-head"><button type="button" class="gl-x" aria-label="إغلاق">✕</button><b>🎯 أهدافي</b><span></span></div>
-    <div class="gl-bal"><small>رصيدك الحالي</small><b>${esc(en(balance))} كوبون</b>
+    <div class="gl-head"><button type="button" class="gl-x" aria-label="إغلاق">✕</button><b>مسارك الخاص نحو الجوائز</b><span class="gl-lvl">${n?`وصلت لـ ${got} من ${n}`:''}</span></div>
+    <div class="gl-bal"><div class="gl-row"><i class="gl-bolt">⚡</i><div><small>رصيد كوبوناتك الحالي</small><b>${esc(en(balance))} كوبون</b></div></div>
+      <div class="gl-row gl-between"><span>${esc(line)}</span>${next?`<span>${esc(en(balance))} من ${esc(en(next.coupons))}</span>`:''}</div>
       <div class="gl-bar"><i style="width:${pct}%"></i></div></div>
-    ${missionsHtml(goals.missions||[])}
-    <div class="gl-track">${stations||'<p class="gl-empty">لسه ماحددش خادمك هدايا على الخط ده.</p>'}</div>
+    ${track}
+    ${tasks?`<section class="gl-tasks"><h2>المهام القادمة</h2>${tasks}</section>`:''}
   </div>
   <div class="gl-modal" hidden><div class="gl-card">
       <button type="button" class="gl-x gl-x2" aria-label="إغلاق">✕</button>
@@ -137,9 +160,9 @@ export async function mountGoals({profile,slot}){
   openBtn.onclick=()=>openOverlay(goals,balance,profile);
 }
 
-function openOverlay(goals,balance,profile){
+export function openOverlay(goals,balance,profile){
   if(document.querySelector('.gl-overlay')) return;
-  const ov=document.createElement('div'); ov.className='gl-overlay'; ov.innerHTML=overlayHtml(goals,balance,profile);
+  const ov=document.createElement('div'); ov.className='gl-overlay'; ov.innerHTML=overlayHtml(goals,balance);
   imgFallback(ov);
   document.body.appendChild(ov);
   // (v9.565) زر الرجوع: مدخل history بنفس الرابط (بدون تغيير hash ⇒ الراوتر، وهو على hashchange، ما بيتأثرش)
@@ -152,6 +175,7 @@ function openOverlay(goals,balance,profile){
     closing=true;
     if(pushed&&history.state&&history.state.glOv) history.back(); else destroy();
   };
+  (ov.querySelector('.gl-current')||ov.querySelector('.gl-track .gl-st'))?.scrollIntoView({block:'center'});   // (v9.577) يبدأ عند الهدف الحالي
   const modal=ov.querySelector('.gl-modal');
   ov.querySelector('.gl-head .gl-x').onclick=close;
   ov.querySelector('.gl-x2').onclick=()=>{ modal.hidden=true; };
