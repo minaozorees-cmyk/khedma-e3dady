@@ -53,6 +53,30 @@ export function waLink(num,text){
 }
 export const requestMsg=(name,grade,title)=>`سلام ونعمة، أنا ${name||''} (${grade||''}) وعايز أطلب هدية «${title||''}» من خط «أهدافي». 🎯`;
 
+// (v9.579) صور الهدايا المرفوعة من المالك
+export const okImage=(u)=>typeof u==='string'&&/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(u);
+export const photoHtml=(u)=>`<img class="gl-photo" src="${u}" alt="" draggable="false" style="width:100%;height:100%;object-fit:cover;border-radius:999px">`;
+const giftArt=(g,goals,size)=>goals.useImg!==false&&okImage(goals.images?.[g.id])?photoHtml(goals.images[g.id]):iconHtml(g.icon,goals.useImg,size);
+async function fetchImages(){
+  try{ const r=await fetch(BASE+'/rest/v1/rpc/get_goal_images',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout?.(6000)}); return r.ok?await r.json():{}; }catch(e){ return {}; }
+}
+// أي صورة ← مربع صغير (webp، أو png/jpeg لو الجهاز ما بيدعمش)
+export async function shrinkImage(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const im=new Image(); im.src=url; await im.decode();
+    for(const [size,type] of [[256,'image/webp'],[192,'image/png'],[192,'image/jpeg']]){
+      const c=document.createElement('canvas'); c.width=c.height=size; const x=c.getContext('2d');
+      if(type==='image/jpeg'){ x.fillStyle='#0F172A'; x.fillRect(0,0,size,size); }
+      const k=size/Math.max(im.naturalWidth,im.naturalHeight), w=im.naturalWidth*k, h=im.naturalHeight*k;
+      x.drawImage(im,(size-w)/2,(size-h)/2,w,h);
+      const out=c.toDataURL(type,.85);
+      if(out.startsWith('data:'+type)&&out.length<=120000) return out;
+    }
+    throw new Error('big');
+  }finally{ URL.revokeObjectURL(url); }
+}
+
 // ===== عرض =====
 function css(){ if(document.getElementById('goals-css')) return; const l=document.createElement('link'); l.id='goals-css'; l.rel='stylesheet'; l.href=new URL('../../css/goals.css',import.meta.url).href; document.head.appendChild(l); }
 
@@ -97,10 +121,10 @@ export function pathRatio(gifts,balance){
   }
   return gifts.length?1:0;
 }
-function stationHtml(g,status,balance,useImg,p,top){
+function stationHtml(g,status,balance,goals,p,top){
   const sub=status==='done'?'اضغط لطلبها':status==='soldout'?'كلم خادمك لما يتوفر منها':'فاضلك '+en(remaining(g,balance))+' كوبون';
   const side=top?'top':p.x>180?'r':'l';
-  return `<button type="button" class="gl-st gl-${status} gl-${side}" data-gid="${esc(g.id)}" style="top:${p.y-32}px"><span class="gl-node"><span class="gl-ic">${iconHtml(g.icon,useImg)}</span><em>${esc(en(g.coupons))} كوبون</em></span><span class="gl-tx">${tagHtml(status)}<b>${esc(g.title)}</b><small>${esc(sub)}</small><span class="gl-prog"><i style="width:${Math.min(100,Math.round(balance/g.coupons*100))}%"></i></span><small class="gl-num">${esc(en(Math.min(balance,g.coupons)))} من ${esc(en(g.coupons))}</small></span></button>`;
+  return `<button type="button" class="gl-st gl-${status} gl-${side}" data-gid="${esc(g.id)}" style="top:${p.y-32}px"><span class="gl-node"><span class="gl-ic">${giftArt(g,goals)}</span><em>${esc(en(g.coupons))} كوبون</em></span><span class="gl-tx">${tagHtml(status)}<b>${esc(g.title)}</b><small>${esc(sub)}</small><span class="gl-prog"><i style="width:${Math.min(100,Math.round(balance/g.coupons*100))}%"></i></span><small class="gl-num">${esc(en(Math.min(balance,g.coupons)))} من ${esc(en(g.coupons))}</small></span></button>`;
 }
 
 export function overlayHtml(goals,balance){
@@ -108,7 +132,7 @@ export function overlayHtml(goals,balance){
   const max=n?gifts[n-1].coupons:1, pct=n?Math.min(100,Math.round(balance/max*100)):0, got=gifts.filter(g=>balance>=g.coupons).length;
   const L=journeyLayout(n), off=1000-Math.round(pathRatio(gifts,balance)*1000);
   const path=(c,extra='')=>`<path class="${c}" d="${L.d}" ${extra}/>`, lit=`pathLength="1000" stroke-dasharray="1000" stroke-dashoffset="${off}"`;
-  const track=n?`<div class="gl-track" style="height:${L.H}px"><svg viewBox="0 0 360 ${L.H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="glGrad" gradientUnits="userSpaceOnUse" x1="0" y1="${L.H}" x2="0" y2="0"><stop offset="0" stop-color="#00F0FF"/><stop offset=".35" stop-color="#FFD700"/><stop offset=".65" stop-color="#A855F7"/><stop offset="1" stop-color="#FF007F"/></linearGradient></defs>${path('gl-dim')}${path('gl-flow')}${off<1000?path('gl-lit',lit)+path('gl-core',lit):''}</svg>${gifts.map((g,i)=>stationHtml(g,statusOf(g,balance,nextId),balance,goals.useImg,L.pts[i],i===n-1)).join('')}</div>`
+  const track=n?`<div class="gl-track" style="height:${L.H}px"><svg viewBox="0 0 360 ${L.H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="glGrad" gradientUnits="userSpaceOnUse" x1="0" y1="${L.H}" x2="0" y2="0"><stop offset="0" stop-color="#00F0FF"/><stop offset=".35" stop-color="#FFD700"/><stop offset=".65" stop-color="#A855F7"/><stop offset="1" stop-color="#FF007F"/></linearGradient></defs>${path('gl-dim')}${path('gl-flow')}${off<1000?path('gl-lit',lit)+path('gl-core',lit):''}</svg>${gifts.map((g,i)=>stationHtml(g,statusOf(g,balance,nextId),balance,goals,L.pts[i],i===n-1)).join('')}</div>`
     :'<div class="gl-track"><p class="gl-empty">لسه ماحددش خادمك هدايا على الخط ده.</p></div>';
   const line=next?`باقي ${en(remaining(next,balance))} كوبون لـ «${next.title}»`:n?(got===n?'وصلت لقمة الجوائز 👑':'الهدايا الباقية نفدت دلوقتي'):'الهدايا لسه ما اتضافتش';
   const tasks=missionsHtml(goals.missions||[]);
@@ -137,7 +161,7 @@ function modalBody(g,status,balance,goals,profile){
   }else{
     action=`<button type="button" class="btn sec" disabled>فاضلك ${esc(en(remaining(g,balance)))} كوبون</button>`;
   }
-  return `<div class="gl-micon">${iconHtml(g.icon,goals.useImg,76)}</div><h3>${esc(g.title)}</h3><div class="gl-mtag">${tagHtml(status)}</div>${reqLine}${action}`;
+  return `<div class="gl-micon">${giftArt(g,goals,76)}</div><h3>${esc(g.title)}</h3><div class="gl-mtag">${tagHtml(status)}</div>${reqLine}${action}`;
 }
 
 export async function mountGoals({profile,slot}){
@@ -151,7 +175,7 @@ export async function mountGoals({profile,slot}){
   if(!goals||!goals.active) return;
   const missions=visibleMissions(await fetchMissions(profile.id));   // (v9.567)
   if(!goals.gifts.length&&!missions.length) return;   // أوفلاين/غير مفعّلة/بدون هدايا: يفضل «رحلة الكنوز — قريباً» زي ما هي
-  balance=await fetchBalance(profile.id);
+  [balance,goals.images]=await Promise.all([fetchBalance(profile.id),fetchImages()]);
   css();
   goals.missions=missions;
   goals.useImg=!slot.closest('.me-noimg');   // «عرض الأيقونات المجسّمة»
