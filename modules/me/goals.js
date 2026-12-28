@@ -1,11 +1,13 @@
 // (v9.564) «أهدافي»: خط هدايا حقيقي فوق رصيد الكوبونات (wallet.js) — المرحلة ١ فقط (بدون مهمات تلقائية لسه).
 // قراءة عامة بالكامل (get_goals، نفس مستوى حماية votd/header_banner). الرصيد من نفس مصدر محفظة الكوبونات (SY.couponFetch).
-// صفر لمس في js/coupons.js أو modules/me/wallet.js أو js/sync.js أو router.js. يملأ #treasure الموجود جوه كارت «رحلة الكنوز» في modules/me/index.js (كان فاضي).
+// صفر لمس في js/coupons.js أو modules/me/wallet.js أو js/sync.js أو router.js.
+// (v9.575) + استدعاء mountTreasureJourney (treasures.js) اللي بيملأ #treasure الموجود جوه كارت «رحلة الكنوز» في modules/me/index.js — مستقل تمامًا عن منطق «أهدافي» تحت.
 import {SUPABASE_URL as BASE, SUPABASE_ANON_KEY as KEY} from '../../js/config.js';
 import * as SY from '../../js/sync.js';
 import {parse as parseWallet} from './wallet.js';
 import {esc} from '../../js/consts.js';
 import {fetchMissions,visibleMissions,missionsHtml} from './missions.js';   // (v9.566)
+import {mountTreasureJourney} from './treasures.js';   // (v9.575) 3ج — يملأ #treasure بنفسه، مستقل عن حالة الهدايا/المهمات تحت
 
 export const ICON_SET=['gift','star','trophy','crown','chest','laurel','target','book-journey'];
 export const ICON_EMOJI={gift:'🎁',star:'⭐',trophy:'🏆',crown:'👑',chest:'🧰',laurel:'🌿',target:'🎯','book-journey':'📘'};
@@ -116,6 +118,9 @@ function modalBody(g,status,balance,goals,profile){
 }
 
 export async function mountGoals({profile,slot}){
+  // (v9.575) «رحلة الكنوز»: نظام مستقل عن «أهدافي» (الهدايا/المهمات) تحت — بينادى هنا بس عشان index.js
+  // بيستدعي mountGoals() أصلًا، لكن ما بيوقفش ولا بيتأثر بأي return تحت. فشله بيسيب #treasure «قريباً».
+  if(profile) mountTreasureJourney(profile).catch(()=>{});
   if(!profile||!slot) return;
   const def=slot.innerHTML;
   let goals=null, balance=0;

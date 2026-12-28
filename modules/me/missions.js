@@ -8,7 +8,8 @@ export const META={
   chapters:{icon:'📖',title:'قراءة إصحاحات متتالية',base:3},
   score:{icon:'💯',title:'الدرجة الكاملة',base:1},
   book:{icon:'🏁',title:'إنهاء سفر',base:1},
-  tasmee:{icon:'🗣️',title:'تسميع آيات سفر',base:1}};
+  tasmee:{icon:'🗣️',title:'تسميع آيات سفر',base:1},
+  treasure:{icon:'🏆',title:'رحلة الكنوز',base:1}};   // (v9.575) مش في KEYS — نظام مستقل (goal_treasures)، مش مهمة أسبوعية
 
 export const cairoDate=(ms)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms));
 const addDays=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
@@ -106,7 +107,7 @@ function progressHtml(m,award){
 export function missionsHtml(list){
   const recent=recentAwards(list);
   if(!list.length&&!recent.length&&!list.badClock) return '';
-  const what=(x)=>x.mission==='book'?`سفر «${esc(x.book_title||x.period)}»`:x.period==='once'?META[x.mission].title:`${META[x.mission].title} · أسبوع ${dm(x.period)}`;
+  const what=(x)=>x.mission==='book'?`سفر «${esc(x.book_title||x.period)}»`:x.mission==='treasure'?`كنز «${esc(x.treasure_title||x.period)}»`:x.period==='once'?META[x.mission].title:`${META[x.mission].title} · أسبوع ${dm(x.period)}`;   // (v9.575) + treasure
   return `<div class="gl-ms"><h4>🎯 مهامي</h4>${list.badClock?'<small class="gl-note">⚠️ تاريخ الموبايل مش مظبوط — اضبط ساعة الجهاز.</small>':''}${list.map(m=>`<div class="gl-m"><span class="gl-ic">${META[m.key].icon}</span><span class="gl-tx"><b>${esc(describe(m))}</b><small>${esc(periodText(m))} · 🪙 ${Number(m.coupons)||0} كوبون</small>${m.starts?`<small>تبدأ الأحد ${dm(m.starts)}</small>`:''}${progressHtml(m,awardFor(m,list.awards,list.today))}</span></div>`).join('')}${list.some(m=>m.key==='tasmee'&&!m.starts)?'<small class="gl-note">مهمة التسميع بيعلّمها المسؤول بعد ما يسمّعلك.</small>':''}${recent.length?`<h4>آخر الموافقات</h4>${recent.map(x=>`<div class="gl-m"><span class="gl-ic">${META[x.mission].icon}</span><span class="gl-tx"><b>${what(x)}</b><small>${awardText(x)}</small></span></div>`).join('')}`:''}</div>`;
 }
 
@@ -159,7 +160,7 @@ export function skewText(s){
   return out.join(' · ')||'توقيت غير مطابق';
 }
 // (v9.572) تبويبات «اعتماد المهمات»: فلترة محلية من نفس owner_goal_pending
-export const GA_TABS=[['all','الكل'],['chapters','📖 الإصحاحات'],['score','💯 الكاملة'],['book','🏁 إنهاء سفر'],['tasmee','🗣️ تسميع']];
+export const GA_TABS=[['all','الكل'],['chapters','📖 الإصحاحات'],['score','💯 الكاملة'],['book','🏁 إنهاء سفر'],['tasmee','🗣️ تسميع'],['treasure','🏆 الكنوز']];   // (v9.575)
 export const filterPending=(p,tab)=>(p||[]).filter(x=>tab==='all'||x.mission===tab);
 function gaBar(pending,tab){
   return `<div class="tabs2" style="overflow-x:auto">${GA_TABS.map(([k,l])=>{ const n=k==='tasmee'?0:filterPending(pending,k).length;
@@ -173,15 +174,16 @@ export function awardsHtml(pending,history,SB,tab='all',tasmee=''){
   const btn=(a,label,data)=>`<button class="btn" style="${SB}" data-a="${a}" ${data}>${label}</button>`;
   const names={approved:'✅ معتمد',rejected:'✖ مرفوض',voided:'↩ ملغي'};
   const line=(x)=>x.mission==='book'?`سفر «${esc(x.book_title||x.period)}» مكتمل · ${x.chapters} إصحاح`
+    :x.mission==='treasure'?`كنز «${esc(x.title||x.period)}» · ${x.chapters} إصحاح (المطلوب ${x.need})`
     :x.mission==='score'?`أسبوع ${dm(x.period)} · ${x.chapters} امتحان كامل (المطلوب ${x.need})`
     :`أسبوع ${dm(x.period)} · ${x.chapters} إصحاحات (المطلوب ${x.need})`;
-  const flags=(x)=>`${x.suspect?`<br><small>⚠️ ${skewText(x.skew)} — راجع قبل الاعتماد</small>`:''}${x.accounts>1?'<br><small>⚠️ الاسم على أكتر من حساب</small>':''}${x.had_stop?'<br><small>ℹ️ الأسبوع ده كان فيه إيقاف</small>':''}`;
+  const flags=(x)=>`${x.suspect&&x.skew?`<br><small>⚠️ ${skewText(x.skew)} — راجع قبل الاعتماد</small>`:''}${x.accounts>1?'<br><small>⚠️ الاسم على أكتر من حساب</small>':''}${x.had_stop?'<br><small>ℹ️ الأسبوع ده كان فيه إيقاف</small>':''}`;   // (v9.575) x.skew مش موجود للكنوز — &&x.skew بيمنع سطر فاضي
   const dd=(x,period)=>`data-k="${esc(x.student_key)}" data-mission="${x.mission}" data-period="${esc(period??x.period)}"`;
   const card=tab==='tasmee'?'':`<div class="card2"><b>✅ اعتماد المهمات (${shown.length})</b>
     ${bulk.length?btn('gaAll',`اعتماد الكل: ${bulk.length} · ${total} كوبون`,''):''}
     ${shown.map(x=>row(`<b>${esc(x.student_name)}</b> · ${esc(x.grade||'')} · ${META[x.mission].icon}<br><small>${line(x)} · ${x.coupons} 🪙</small>${flags(x)}`,
       btn('gaOne','اعتماد',dd(x))+btn('gaNo','رفض',dd(x)))).join('')||`<p class="hint">${tab==='all'?'مفيش حاجة مستنية.':'مفيش حاجة مستنية في «'+GA_TABS.find(t=>t[0]===tab)[1]+'».'}</p>`}</div>`;
-  const log=`<div class="card2"><details><summary>السجل (${(history||[]).length})</summary>${(history||[]).map(h=>row(`${esc(h.student_name)} · ${h.mission==='book'?'سفر «'+esc(h.book_title||h.week)+'»':h.week==='once'?'مرة واحدة':'أسبوع '+dm(h.week)} · ${h.coupons} 🪙 · ${names[h.status]}${h.approved_at?`<br><small>اعتُمد ${stamp(h.approved_at)}</small>`:''}${h.status==='voided'&&h.voided_at?`<br><small>اتلغى ${stamp(h.voided_at)}</small>`:''}`,
+  const log=`<div class="card2"><details><summary>السجل (${(history||[]).length})</summary>${(history||[]).map(h=>row(`${esc(h.student_name)} · ${h.mission==='book'?'سفر «'+esc(h.book_title||h.week)+'»':h.mission==='treasure'?'كنز «'+esc(h.treasure_title||h.week)+'»':h.week==='once'?'مرة واحدة':'أسبوع '+dm(h.week)} · ${h.coupons} 🪙 · ${names[h.status]}${h.approved_at?`<br><small>اعتُمد ${stamp(h.approved_at)}</small>`:''}${h.status==='voided'&&h.voided_at?`<br><small>اتلغى ${stamp(h.voided_at)}</small>`:''}`,
       h.status==='approved'?btn('gaVoid','إلغاء',`data-id="${h.id}"`):btn('gaOne','اعتماد تاني',dd(h,h.week)))).join('')}</details></div>`;
   return gaBar(pending,tab)+card+tz+log;
 }
