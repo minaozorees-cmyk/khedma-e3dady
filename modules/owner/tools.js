@@ -3,6 +3,7 @@ import {api,all,errMsg,fmt,dayDiff,SB} from '../../js/sapi.js';
 import {esc} from '../../js/consts.js';
 import {ICON_SET,iconHtml,imgFallback,en as glEn} from '../me/goals.js';   // (v9.564) «أهدافي»: نفس قائمة الأيقونات المسموحة
 import {ownerHtml as msHtml,readOwner as msRead,checkSave as msCheck,awardsHtml as gaHtml,bulkItems as gaBulk,filterPending as gaFilter,tasmeeHtml as gtHtml} from '../me/missions.js';   // (v9.566 + v9.569 تسميع)
+import {achieved as trAchieved,totalCoupons as trTotal} from '../me/treasures.js';   // (v9.573) «رحلة الكنوز» — منطق المعاينة فقط هنا
 const GR=['الأول الإعدادي','الثاني الإعدادي','الثالث الإعدادي'];
 const TABLES=[['profiles','id'],['results','id'],['sessions','id'],['book_opens','id'],['books','id'],['messages','id'],['message_targets','message_id,profile_id'],['message_reads','message_id,profile_id'],
   ['meetings','id'],['attendance','meeting_id,profile_id'],['followups','id'],['requests','id'],['audit_log','id'],['app_meta','key']];
@@ -35,9 +36,39 @@ function glListHtml(gifts){   // (v9.564) صف تعديل لكل هدية: ال�
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" style="${SB}" data-a="glSaveGift">حفظ</button><button class="x" style="${SB}" data-a="glDelGift">🗑️ حذف نهائي</button></div>
     </div>`).join('');
 }
+// (v9.573) «رحلة الكنوز» — محرر المحطات: صف واحد لكل محطة (اسم/عدد إصحاحات/كوبونات/إظهار) — بدون زر حذف (الحذف ممنوع سيرفريًا، الإخفاء فقط)
+function trListHtml(items){
+  if(!items.length) return '<p class="hint">لسه مفيش محطات مضافة.</p>';
+  return items.map(it=>`
+    <div class="row tr-row" data-tid="${esc(it.id)}" style="display:block;margin-bottom:10px">
+      <div class="fld"><label>اسم المحطة</label><input class="trt" value="${esc(it.title)}" maxlength="80"></div>
+      <div class="fld"><label>عدد الإصحاحات المطلوب (من تاريخ البداية)</label><input class="trn" type="number" min="1" step="1" dir="ltr" value="${it.need}"></div>
+      <div class="fld"><label>الكوبونات</label><input class="trc" type="number" min="0" step="1" dir="ltr" value="${it.coupons}"></div>
+      <label style="display:flex;align-items:center;gap:8px;margin:6px 0"><input class="tra" type="checkbox" ${it.active!==false?'checked':''}> ظاهرة للمخدومين</label>
+      <button class="btn sec" style="${SB}" data-a="trSaveItem">حفظ</button>
+    </div>`).join('');
+}
+// (v9.573) «رحلة الكنوز» — مودال معاينة «مين يستحق كام» (نفس نمط .wg-back/.wg-sheet الموجودين في css/app.css لمحفظة الكوبونات — صفر CSS جديد)
+function trRowHtml(row,items){
+  const got=trAchieved(items,row.chapters), total=trTotal(got);
+  const list=got.length?'<ul style="margin:4px 0 0;padding-right:18px">'+got.map(x=>`<li>${esc(x.title)} (🪙 ${glEn(x.coupons)})</li>`).join('')+'</ul>':'<p class="hint">لسه مفيش كنز اتحقق.</p>';
+  return `<div class="row" style="border-top:1px solid var(--bg-3);padding:8px 0">
+    <b>${esc(row.student_name)}</b> <small>${esc(row.grade||'')}</small>${row.suspect?' <span class="gl-tag gl-locked">⚠️ اسم مكرر</span>':''}
+    <p class="hint">📖 ${glEn(row.chapters)} إصحاح${row.accounts>1?' (على '+glEn(row.accounts)+' حساب)':''} · 🪙 إجمالي ${glEn(total)} كوبون</p>${list}</div>`;
+}
+function openTrPreview(rows,items){
+  if(document.querySelector('.tr-ovl')) return;
+  const ov=document.createElement('div'); ov.className='tr-ovl';
+  const body=(rows&&rows.length)?rows.map(r=>trRowHtml(r,items)).join(''):'<p class="hint">مفيش حد وصل لأي محطة لحد دلوقتي.</p>';
+  ov.innerHTML=`<div class="wg-back" data-a="trClose"></div><div class="wg-sheet" role="dialog" aria-modal="true">
+    <div class="wg-top"><span><b>👁️ معاينة — مين يستحق كام</b></span><button class="wg-pill" data-a="trClose" aria-label="إغلاق">✖</button></div>
+    ${body}</div>`;
+  ov.addEventListener('click',(e)=>{ if(e.target.closest('[data-a="trClose"]')) ov.remove(); });
+  document.body.appendChild(ov);
+}
 export async function mount(el,{role}={}){
   if(role!=='owner'){ el.innerHTML='<div class="ph">هذه الصفحة للمالك فقط.</div>'; return; }
-  const S={profiles:[],last:'',busy:false,banner:{url:'',enabled:false},goals:{active:false,whatsapp:'',gifts:[]},missions:null,pending:null,history:[],tasmeeProfiles:[]};
+  const S={profiles:[],last:'',busy:false,banner:{url:'',enabled:false},goals:{active:false,whatsapp:'',gifts:[]},missions:null,pending:null,history:[],tasmeeProfiles:[],treasures:{active:false,start:'',items:[],rev:0}};
   const root=document.createElement('div'); root.className='gate'; root.style.maxWidth='720px'; el.innerHTML=''; el.appendChild(root);
   const only=((arguments[1]||{}).only)||''; let glTab='gifts', gaTab='all'; if(only) root.className='';   // (v9.568) قسم «أهدافي» في لوحة المالك
   const $=(s)=>root.querySelector(s), say=(t,bad)=>{ const m=$('#msg'); if(m) m.innerHTML=t?`<div class="${bad?'err':'hint'}">${esc(t)}</div>`:''; };
@@ -75,6 +106,7 @@ export async function mount(el,{role}={}){
         <button class="btn" style="${SB}" data-a="glAdd">إضافة الهدية</button></div>
       <div data-gl="ms">${msHtml(S.missions,SB)}</div>
       <div data-gl="ga">${gaBlock()}</div>
+      <div data-gl="treasures">${trBlock()}</div>
       <div class="card2"><b>🟢 تنشيط Supabase (Keep-Alive)</b>
         <p class="hint">${lastKA()?'آخر طلب يدوي من الجهاز ده: '+fmt(lastKA()):'لم يُرسل طلب يدوي من الجهاز ده.'}</p>
         <p class="hint">بيبعت طلب قراءة خفيف عشان المشروع المجاني ما يتوقفش لو فضل ٧ أيام من غير نشاط. الـGitHub Action بيعمله تلقائياً كل ٣ أيام، والزر ده للتأكد أو للطوارئ.</p>
@@ -93,7 +125,7 @@ export async function mount(el,{role}={}){
     if(!only){ root.querySelectorAll('[data-gl]').forEach(n=>n.remove()); return; }
     [...root.children].forEach(n=>{ if(n.id!=='msg'&&!n.dataset.gl) n.remove(); });
     const n=S.pending?S.pending.length:0, bar=document.createElement('div'); bar.className='tabs2';
-    bar.innerHTML=[['gifts','خط الهدايا'],['ms','المهمات'],['ga','اعتماد المهمات'+(n?` (${n})`:'')]].map(([k,l])=>`<button data-a="glTab" data-g="${k}" style="font-size:.8rem;padding:9px 4px">${l}</button>`).join('');
+    bar.innerHTML=[['gifts','خط الهدايا'],['ms','المهمات'],['ga','اعتماد المهمات'+(n?` (${n})`:'')],['treasures','🏆 رحلة الكنوز']].map(([k,l])=>`<button data-a="glTab" data-g="${k}" style="font-size:.8rem;padding:9px 4px">${l}</button>`).join('');
     root.prepend(bar); showGl();
   }
   function showGl(){   // إخفاء/إظهار بس، عشان اللي اتكتب ومتحفظش ما يضيعش
@@ -101,6 +133,23 @@ export async function mount(el,{role}={}){
     root.querySelectorAll('[data-a="glTab"]').forEach(b=>b.classList.toggle('on',b.dataset.g===glTab));
   }
   const gaBlock=()=>gaHtml(S.pending,S.history,SB,gaTab,gtHtml(S.missions,S.tasmeeProfiles,SB));   // (v9.572)
+  // (v9.573) «رحلة الكنوز» — إعدادات + محطات + معاينة (بدون صرف لسه — مؤجل 3د)
+  const trBlock=()=>`<div class="card2"><b>🏆 رحلة الكنوز</b>
+      <p class="hint">محطات عامة على إجمالي الإصحاحات المحلولة (أول محاولة) من تاريخ البداية. الحذف غير متاح — الإخفاء فقط («ظاهرة للمخدومين»).</p>
+      <label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="trOn" type="checkbox" ${S.treasures.active?'checked':''}> «رحلة الكنوز» شغّالة أمام المخدومين</label>
+      <div class="fld"><label for="trStart">تاريخ البداية (يُحسب منه)</label><input id="trStart" type="date" value="${esc(S.treasures.start||'')}" dir="ltr"></div>
+      <button class="btn" style="${SB}" data-a="trSaveSettings">حفظ</button>
+      <h4 style="margin:16px 0 6px">المحطات (${glEn(S.treasures.items.length)})</h4>
+      <div id="trList">${trListHtml(S.treasures.items)}</div>
+      <h4 style="margin:16px 0 6px">إضافة محطة جديدة</h4>
+      <div class="fld"><label for="trNTitle">اسم المحطة</label><input id="trNTitle" maxlength="80"></div>
+      <div class="fld"><label for="trNNeed">عدد الإصحاحات المطلوب</label><input id="trNNeed" type="number" min="1" step="1" dir="ltr"></div>
+      <div class="fld"><label for="trNCoupons">الكوبونات</label><input id="trNCoupons" type="number" min="0" step="1" dir="ltr"></div>
+      <div id="trErr" class="err"></div>
+      <button class="btn" style="${SB}" data-a="trAdd">إضافة المحطة</button>
+      <h4 style="margin:16px 0 6px">معاينة</h4>
+      <p class="hint">مين يستحق إيه دلوقتي — بدون أي صرف.</p>
+      <button class="btn sec" style="${SB}" data-a="trPreview">👁️ معاينة</button></div>`;
   imgFallback(root);
   root.addEventListener('change',(e)=>{ if(e.target.matches('.gli,#glNIcon')) glMark(e.target); });
   async function load(){
@@ -110,6 +159,7 @@ export async function mount(el,{role}={}){
       try{ const b=await api('/rest/v1/rpc/get_header_banner',{method:'POST',body:{}}); if(b) S.banner={url:b.url||'',enabled:!!b.enabled}; }catch(x){}   // (v9.552) فشل جلب البانر لا يوقف باقي الصفحة
       try{ const g=await api('/rest/v1/rpc/owner_get_goals',{method:'POST',body:{}}); if(g) S.goals={active:!!g.active,whatsapp:g.whatsapp||'',gifts:Array.isArray(g.gifts)?g.gifts:[]}; }catch(x){}   // (v9.564) فشل جلب أهدافي لا يوقف باقي الصفحة
       try{ S.missions=await api('/rest/v1/rpc/owner_get_goal_missions',{method:'POST',body:{}}); }catch(x){}   // (v9.566)
+      try{ const g=await api('/rest/v1/rpc/owner_get_goal_treasures',{method:'POST',body:{}}); if(g) S.treasures={active:!!g.active,start:g.start||'',items:Array.isArray(g.items)?g.items:[],rev:g.rev||0}; }catch(x){}   // (v9.573) فشل جلب الكنوز لا يوقف باقي الصفحة
       try{ S.tasmeeProfiles=(await all('/rest/v1/profiles?select=id,name,grade&deleted_at=is.null&archived_at=is.null&order=name.asc'))||[]; }catch(x){}   // (v9.569) تسميع
       await loadAwards();   // (v9.567)
     }catch(e){ say(errMsg(e),true); }
@@ -125,6 +175,18 @@ export async function mount(el,{role}={}){
       S.pending=await api('/rest/v1/rpc/owner_goal_pending',{method:'POST',body:{}});
       S.history=await api('/rest/v1/rpc/owner_goal_history',{method:'POST',body:{}});
     }catch(x){ S.pending=null; }
+  }
+  // (v9.573) حفظ «رحلة الكنوز» + تعافي من rev قديم (نفس فكرة msSave) — تُستخدم في الثلاث حالات (الإعدادات/إضافة/تعديل محطة)
+  async function trSave(body){
+    try{
+      const r=await api('/rest/v1/rpc/owner_save_goal_treasures',{method:'POST',body:{...body,rev:S.treasures.rev}});
+      S.treasures={active:!!r.active,start:r.start||'',items:Array.isArray(r.items)?r.items:[],rev:r.rev}; return true;
+    }catch(x){
+      if(!x.body||x.body.message!=='stale_config') throw x;
+      const r=await api('/rest/v1/rpc/owner_get_goal_treasures',{method:'POST',body:{}});
+      S.treasures={active:!!r.active,start:r.start||'',items:Array.isArray(r.items)?r.items:[],rev:r.rev||0};
+      paint(); say('الإعدادات اتغيرت من صفحة أو جهاز تاني. حدّثتها لك — راجع وعدّل تاني.',true); return false;
+    }
   }
   const gaRun=(fn,args,msg)=>async()=>{
     try{ const r=await api('/rest/v1/rpc/'+fn,{method:'POST',body:args}); await loadAwards(); paint(); say(msg(r)); }
@@ -250,6 +312,32 @@ export async function mount(el,{role}={}){
       if(!confirm(`حذف هدية «${title}» نهائياً من الخط؟`)) return;
       await api('/rest/v1/rpc/owner_delete_goal_gift',{method:'POST',body:{p_id:gid}});
       S.goals.gifts=S.goals.gifts.filter(x=>x.id!==gid); say('تم الحذف ✅'); paint();
+    },t);
+    // (v9.573) «رحلة الكنوز»
+    else if(a==='trSaveSettings') run(async()=>{
+      const active=$('#trOn').checked, start=$('#trStart').value||null;
+      if(await trSave({active,start,items:S.treasures.items})){ say('تم الحفظ ✅'); paint(); }
+    },t);
+    else if(a==='trAdd') run(async()=>{
+      const err=$('#trErr'); err.textContent='';
+      const title=$('#trNTitle').value.trim(), need=parseInt($('#trNNeed').value,10), coupons=parseInt($('#trNCoupons').value,10);
+      if(!title){ err.textContent='اكتب اسم المحطة.'; return; }
+      if(!Number.isFinite(need)||need<1){ err.textContent='اكتب عدد إصحاحات صحيح (١ أو أكتر).'; return; }
+      if(!Number.isFinite(coupons)||coupons<0){ err.textContent='اكتب عدد كوبونات صحيح (٠ أو أكتر).'; return; }
+      const items=[...S.treasures.items,{title,need,coupons,active:true}];
+      if(await trSave({active:S.treasures.active,start:S.treasures.start||null,items})){ say('تمت إضافة المحطة ✅'); paint(); }
+    },t);
+    else if(a==='trSaveItem') run(async()=>{
+      const row=t.closest('.tr-row'), tid=row.dataset.tid;
+      const title=row.querySelector('.trt').value.trim(), need=parseInt(row.querySelector('.trn').value,10),
+            coupons=parseInt(row.querySelector('.trc').value,10), active=row.querySelector('.tra').checked;
+      if(!title||!Number.isFinite(need)||need<1||!Number.isFinite(coupons)||coupons<0){ say('بيانات المحطة ناقصة أو غلط.',true); return; }
+      const items=S.treasures.items.map(x=>x.id===tid?{id:tid,title,need,coupons,active}:x);
+      if(await trSave({active:S.treasures.active,start:S.treasures.start||null,items})){ say('تم الحفظ ✅'); paint(); }
+    },t);
+    else if(a==='trPreview') run(async()=>{
+      const rows=await api('/rest/v1/rpc/owner_preview_goal_treasures',{method:'POST',body:{}});
+      openTrPreview(rows,S.treasures.items);
     },t);
   });
   root.addEventListener('input',(e)=>{   // (v9.552) معاينة حيّة بلا حفظ
