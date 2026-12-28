@@ -179,7 +179,7 @@ export async function mount(el,{role}={}){
   // (v9.573) حفظ «رحلة الكنوز» + تعافي من rev قديم (نفس فكرة msSave) — تُستخدم في الثلاث حالات (الإعدادات/إضافة/تعديل محطة)
   async function trSave(body){
     try{
-      const r=await api('/rest/v1/rpc/owner_save_goal_treasures',{method:'POST',body:{...body,rev:S.treasures.rev}});
+      const r=await api('/rest/v1/rpc/owner_save_goal_treasures',{method:'POST',body:{p_config:{...body,rev:S.treasures.rev}}});
       S.treasures={active:!!r.active,start:r.start||'',items:Array.isArray(r.items)?r.items:[],rev:r.rev}; return true;
     }catch(x){
       if(!x.body||x.body.message!=='stale_config') throw x;
