@@ -21,6 +21,17 @@ create unique index if not exists goal_awards_profile_uniq on public.goal_awards
 alter table public.goal_awards enable row level security;   -- بدون أي policy
 revoke all on public.goal_awards from public, anon, authenticated;
 
+-- (v9.575) توسعة القيد لإضافة 'treasure' — بدون لمس العمود نفسه. آمن للتكرار: بيدوّر على القيد الحالي
+-- بالاسم مهما كان (مش بالاسم الثابت)، يشيله ويحط نفسه بالقايمة الجديدة — نفس النتيجة لو اتشغّل أكتر من مرة.
+do $$
+declare cn text;
+begin
+  select conname into cn from pg_constraint
+    where conrelid='public.goal_awards'::regclass and contype='c' and pg_get_constraintdef(oid) ilike '%mission%in%';
+  if cn is not null then execute format('alter table public.goal_awards drop constraint %I', cn); end if;
+  alter table public.goal_awards add constraint goal_awards_mission_check check (mission in ('chapters','score','book','tasmee','treasure'));
+end $$;
+
 -- داخلية: كل من حقق المهمة (يتحسب من جديد كل مرة)
 create or replace function public.goal_candidates()
 returns table(student_key text, student_name text, grade text, profile_id uuid, ids uuid[], accounts int,
@@ -184,7 +195,15 @@ begin
               'skew',case when c.suspect then public.goal_suspect_detail(c.ids,'book',c.book_id) end)
             order by c.student_name),'[]'::jsonb)
      from public.goal_book_candidates() c
-     where (public.goal_award_lookup(c.student_key,c.ids,c.book_id,'book')).id is null);
+     where (public.goal_award_lookup(c.student_key,c.ids,c.book_id,'book')).id is null)
+    ||
+    -- (v9.575) الكنوز: مفيش skew (مفهوم «المحطة» تراكمي من start، مش مرتبط بأسبوع، فمقياس الالتفاف الزمني
+    -- في goal_suspect_detail ما بيتطبقش عليه) — ⚠️ الدمج (accounts>1) بيظهر لوحده في missions.js
+    (select coalesce(jsonb_agg(to_jsonb(c)-'ids'
+            || jsonb_build_object('mission','treasure','period',c.treasure_id,'week',c.treasure_id)
+            order by c.need, c.student_name),'[]'::jsonb)
+     from public.goal_treasure_award_candidates() c
+     where (public.goal_award_lookup(c.student_key,c.ids,c.treasure_id,'treasure')).id is null);
 end $$;
 
 -- (v9.569) إضافة عمود mission للسجل فقط (بدون أي تعديل تاني) + book_title لو السطر خاص بسفر
@@ -195,6 +214,8 @@ begin
   return (select coalesce(jsonb_agg(x),'[]'::jsonb) from (
     select a.id, a.mission, a.student_key, a.student_name, a.grade, a.period as week, a.coupons, a.chapters,
       bk.title as book_title,
+      (select x->>'title' from app_meta, jsonb_array_elements(coalesce(value::jsonb->'items','[]'::jsonb)) x
+        where key='goal_treasures' and a.mission='treasure' and x->>'id'=a.period) as treasure_title,   -- (v9.575)
       case when a.status='approved' and l.voided_at is not null then 'voided' else a.status end as status,
       l.created_at as approved_at,
       coalesce(l.voided_at, case when a.status='voided' then a.updated_at end) as voided_at   -- (v9.570)
@@ -249,6 +270,23 @@ begin
       end if;
       insert into audit_log(action,table_name,row_id,detail) values('goal_approve','goal_awards',c.student_key,
         jsonb_build_object('mission','score','week',period,'coupons',c.coupons,'ledger',r->>'id','suspect',c.suspect,'email',auth.jwt()->>'email'));
+    elsif mission='treasure' then   -- (v9.575)
+      select * into c from public.goal_treasure_award_candidates() g where g.student_key=i->>'key' and g.treasure_id=period;
+      continue when not found;
+      continue when p_bulk and c.suspect;
+      a := public.goal_award_lookup(c.student_key,c.ids,period,'treasure');
+      continue when a.id is not null and a.status='approved'
+        and exists(select 1 from coupon_ledger where id=a.ledger_id and voided_at is null);
+      continue when p_bulk and a.id is not null;
+      r := public.add_coupons(c.student_key, c.coupons, 'كنز: «'||c.title||'»', false);
+      if a.id is null then
+        insert into goal_awards(student_key,student_name,grade,profile_id,mission,period,status,coupons,chapters,ledger_id)
+        values(c.student_key,c.student_name,c.grade,c.profile_id,'treasure',period,'approved',c.coupons,c.chapters,(r->>'id')::uuid);
+      else
+        update goal_awards set status='approved',coupons=c.coupons,chapters=c.chapters,ledger_id=(r->>'id')::uuid,updated_at=now() where id=a.id;
+      end if;
+      insert into audit_log(action,table_name,row_id,detail) values('goal_approve','goal_awards',c.student_key,
+        jsonb_build_object('mission','treasure','treasure_id',period,'coupons',c.coupons,'ledger',r->>'id','suspect',c.suspect,'email',auth.jwt()->>'email'));
     else   -- 'chapters' (الافتراضي) — نفس منطق v9.567 حرفيًا
       select * into c from public.goal_candidates() g where g.student_key=i->>'key' and g.week=period::date;
       continue when not found;
@@ -279,10 +317,12 @@ language plpgsql security definer set search_path=public as $$
 declare c record; a public.goal_awards;
 begin
   if public.my_role()<>'owner' then raise exception 'not_owner' using errcode='42501'; end if;
-  if p_mission not in ('score','book') then raise exception 'bad_mission' using errcode='22023'; end if;
+  if p_mission not in ('score','book','treasure') then raise exception 'bad_mission' using errcode='22023'; end if;   -- (v9.575) + treasure
   perform pg_advisory_xact_lock(hashtextextended('goal_awards',0));
   if p_mission='book' then
     select * into c from public.goal_book_candidates() g where g.student_key=p_key and g.book_id=p_period;
+  elsif p_mission='treasure' then   -- (v9.575)
+    select * into c from public.goal_treasure_award_candidates() g where g.student_key=p_key and g.treasure_id=p_period;
   else
     select * into c from public.goal_score_candidates() g where g.student_key=p_key and g.week=p_period::date;
   end if;
@@ -374,6 +414,8 @@ begin
   end if;
   return (select coalesce(jsonb_agg(x),'[]'::jsonb) from (
     select a.mission, a.period, a.coupons, bk.title as book_title,
+      (select x->>'title' from app_meta, jsonb_array_elements(coalesce(value::jsonb->'items','[]'::jsonb)) x
+        where key='goal_treasures' and a.mission='treasure' and x->>'id'=a.period) as treasure_title,   -- (v9.575)
       case when a.status='voided' or l.voided_at is not null then 'voided' else 'approved' end as status,
       l.created_at as approved_at,
       coalesce(l.voided_at, case when a.status='voided' then a.updated_at end) as voided_at
@@ -420,3 +462,10 @@ grant execute on function public.owner_goal_reject2(text,text,text), public.owne
 
 -- ===== ROLLBACK v9.571 → v9.572 =====
 -- شغّل goal_awards.sql بتاع v9.572 (= دوال v9.570). مفيش جداول ولا أعمدة جديدة.
+
+-- ===== ROLLBACK v9.574 → v9.575 =====
+-- 1) شغّل goal_awards.sql بتاع v9.574 (يرجّع owner_goal_pending/owner_goal_history/owner_goal_approve/
+--    owner_goal_reject2/get_my_goal_awards لشكلهم قبل الكنوز — نفس الأجسام القديمة).
+-- 2) شغّل كمان ROLLBACK v9.574→v9.575 المقابل في goal_treasures.sql (drop goal_treasure_award_candidates).
+-- 3) القيد: سيبه زي ما هو (additive، 'treasure' مضاف مفيهوش ضرر لو فضل حتى بعد الرجوع).
+-- 4) الاعتمادات التاريخية (mission='treasure') والكوبونات المصروفة تفضلوا محفوظين في الجدول والسجل التاريخي.
