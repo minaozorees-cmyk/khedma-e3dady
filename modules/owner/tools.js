@@ -1,7 +1,7 @@
 // أدوات المالك (v9.6): نسخة احتياطية كاملة + ترقية الصفوف آخر السنة + (v9.24) زر تنشيط Supabase يدوياً. للمالك فقط (الحماية الفعلية: RLS + promote_grades).
 import {api,all,errMsg,fmt,dayDiff,SB} from '../../js/sapi.js';
 import {esc} from '../../js/consts.js';
-import {ICON_SET,iconHtml,imgFallback,en as glEn} from '../me/goals.js';   // (v9.564) «أهدافي»: نفس قائمة الأيقونات المسموحة
+import {ICON_SET,iconHtml,imgFallback,en as glEn,okImage,photoHtml,shrinkImage} from '../me/goals.js';   // (v9.564) «أهدافي»: نفس قائمة الأيقونات المسموحة
 import {ownerHtml as msHtml,readOwner as msRead,checkSave as msCheck,awardsHtml as gaHtml,bulkItems as gaBulk,filterPending as gaFilter,tasmeeHtml as gtHtml} from '../me/missions.js';   // (v9.566 + v9.569 تسميع)
 import {achieved as trAchieved,totalCoupons as trTotal} from '../me/treasures.js';   // (v9.573) «رحلة الكنوز» — منطق المعاينة فقط هنا
 const GR=['الأول الإعدادي','الثاني الإعدادي','الثالث الإعدادي'];
@@ -24,10 +24,14 @@ function glPick(sel){
   return `<div class="glpick" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${ICON_SET.map(k=>`<button type="button" data-a="glIcon" data-k="${k}" aria-label="${GL_ICON_LABEL[k]}" aria-pressed="${k===sel}" style="width:44px;height:44px;padding:4px;border-radius:12px;cursor:pointer;background:var(--bg-2);border:2px solid ${k===sel?'var(--gold)':'var(--line)'}">${iconHtml(k,true,30)}</button>`).join('')}</div>`;
 }
 const glMark=(sel)=>sel.parentNode.querySelectorAll('.glpick button').forEach(b=>{ const on=b.dataset.k===sel.value; b.style.borderColor=on?'var(--gold)':'var(--line)'; b.setAttribute('aria-pressed',on); });
-function glListHtml(gifts){   // (v9.564) صف تعديل لكل هدية: العنوان/الكوبونات/الأيقونة/الكمية/التفعيل + حفظ/حذف
+function glListHtml(gifts,images={}){   // (v9.564) صف تعديل لكل هدية: العنوان/الكوبونات/الأيقونة/الكمية/التفعيل + حفظ/حذف
   if(!gifts.length) return '<p class="hint">لسه مفيش هدايا مضافة.</p>';
   return [...gifts].sort((a,b)=>a.coupons-b.coupons).map(g=>`
     <div class="row gl-row" data-gid="${esc(g.id)}" style="display:block;margin-bottom:10px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        ${okImage(images[g.id])?`<span style="width:56px;height:56px;display:block">${photoHtml(images[g.id])}</span><button class="btn sec" style="width:auto" data-a="glImgDel">إزالة الصورة</button>`:''}
+        <label class="btn sec" style="width:auto;cursor:pointer">🖼️ اختار صورة<input type="file" class="gl-file" accept="image/*" hidden></label>
+      </div>
       <div class="fld"><label>اسم الهدية</label><input class="glt" value="${esc(g.title)}" maxlength="80"></div>
       <div class="fld"><label>الكوبونات</label><input class="glc" type="number" min="1" step="1" dir="ltr" value="${g.coupons}"></div>
       <div class="fld"><label>الأيقونة</label><select class="gli">${ICON_SET.map(k=>`<option value="${k}" ${k===g.icon?'selected':''}>${esc(GL_ICON_LABEL[k]||k)}</option>`).join('')}</select>${glPick(ICON_SET.includes(g.icon)?g.icon:'gift')}</div>
@@ -96,7 +100,7 @@ export async function mount(el,{role}={}){
         <div class="fld"><label for="glWa">رقم واتساب المالك (لاستلام طلبات الهدايا)</label><input id="glWa" value="${esc(S.goals.whatsapp||'')}" maxlength="20" dir="ltr" placeholder="01xxxxxxxxx"></div>
         <button class="btn" style="${SB}" data-a="glSaveSettings">حفظ</button>
         <h4 style="margin:16px 0 6px">الهدايا على الخط (${glEn(S.goals.gifts.length)})</h4>
-        <div id="glList">${glListHtml(S.goals.gifts)}</div>
+        <div id="glList">${glListHtml(S.goals.gifts,S.goals.images)}</div>
         <h4 style="margin:16px 0 6px">إضافة هدية جديدة</h4>
         <div class="fld"><label for="glNTitle">اسم الهدية</label><input id="glNTitle" maxlength="80"></div>
         <div class="fld"><label for="glNCoupons">عدد الكوبونات المطلوب</label><input id="glNCoupons" type="number" min="1" step="1" dir="ltr"></div>
@@ -151,13 +155,23 @@ export async function mount(el,{role}={}){
       <p class="hint">مين يستحق إيه دلوقتي — بدون أي صرف.</p>
       <button class="btn sec" style="${SB}" data-a="trPreview">👁️ معاينة</button></div>`;
   imgFallback(root);
-  root.addEventListener('change',(e)=>{ if(e.target.matches('.gli,#glNIcon')) glMark(e.target); });
+  const glSetImage=async(gid,img)=>{   // (v9.579)
+    try{ await api('/rest/v1/rpc/owner_set_goal_image',{method:'POST',body:{p_id:gid,p_image:img}}); }
+    catch(x){ say('الصورة ما اتحفظتش. اتأكد إنك شغّلت goal_images.sql وإن فيه نت.'); return; }
+    const m={...(S.goals.images||{})}; if(img) m[gid]=img; else delete m[gid]; S.goals.images=m;
+    say(img?'تم حفظ الصورة ✅':'اتشالت الصورة ✅'); paint();
+  };
+  root.addEventListener('change',async(e)=>{
+    if(e.target.matches('.gl-file')){ const file=e.target.files[0], gid=e.target.closest('.gl-row').dataset.gid; if(!file) return;
+      let img; try{ img=await shrinkImage(file); }catch(x){ say('الملف ده مش صورة مناسبة.'); return; }
+      return glSetImage(gid,img); } if(e.target.matches('.gli,#glNIcon')) glMark(e.target); });
   async function load(){
     try{
       S.profiles=await all('/rest/v1/profiles?select=id,grade,deleted_at,archived_at&order=id.asc');
       const m=await api('/rest/v1/app_meta?select=value&key=eq.last_promotion'); S.last=(m&&m[0]&&m[0].value)||'';
       try{ const b=await api('/rest/v1/rpc/get_header_banner',{method:'POST',body:{}}); if(b) S.banner={url:b.url||'',enabled:!!b.enabled}; }catch(x){}   // (v9.552) فشل جلب البانر لا يوقف باقي الصفحة
       try{ const g=await api('/rest/v1/rpc/owner_get_goals',{method:'POST',body:{}}); if(g) S.goals={active:!!g.active,whatsapp:g.whatsapp||'',gifts:Array.isArray(g.gifts)?g.gifts:[]}; }catch(x){}   // (v9.564) فشل جلب أهدافي لا يوقف باقي الصفحة
+      try{ S.goals.images=await api('/rest/v1/rpc/get_goal_images',{method:'POST',body:{}})||{}; }catch(x){}   // (v9.579)
       try{ S.missions=await api('/rest/v1/rpc/owner_get_goal_missions',{method:'POST',body:{}}); }catch(x){}   // (v9.566)
       try{ const g=await api('/rest/v1/rpc/owner_get_goal_treasures',{method:'POST',body:{}}); if(g) S.treasures={active:!!g.active,start:g.start||'',items:Array.isArray(g.items)?g.items:[],rev:g.rev||0}; }catch(x){}   // (v9.573) فشل جلب الكنوز لا يوقف باقي الصفحة
       try{ S.tasmeeProfiles=(await all('/rest/v1/profiles?select=id,name,grade&deleted_at=is.null&archived_at=is.null&order=name.asc'))||[]; }catch(x){}   // (v9.569) تسميع
@@ -307,6 +321,7 @@ export async function mount(el,{role}={}){
       const g=await api('/rest/v1/rpc/owner_save_goal_gift',{method:'POST',body:{p_id:gid,p_title:title,p_icon:icon,p_coupons:coupons,p_stock:stock,p_active:active,p_sort:sort}});
       S.goals.gifts=S.goals.gifts.map(x=>x.id===gid?g:x); say('تم الحفظ ✅'); paint();
     },t);
+    else if(a==='glImgDel') glSetImage(t.closest('.gl-row').dataset.gid,null);
     else if(a==='glDelGift') run(async()=>{
       const row=t.closest('.gl-row'), gid=row.dataset.gid, title=(S.goals.gifts.find(x=>x.id===gid)||{}).title||'';
       if(!confirm(`حذف هدية «${title}» نهائياً من الخط؟`)) return;
