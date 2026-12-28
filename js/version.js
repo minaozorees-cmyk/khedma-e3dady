@@ -67,4 +67,7 @@
 // SQL جديد: supabase/goal_treasures.sql (get_goal_treasures عام + owner_get/save/preview_goal_treasures، على app_meta
 // زي goals.sql بالظبط — بدون جدول جديد. الصرف الفعلي مؤجل لـ3د). + إصلاح: تسميع «مرة واحدة» كان بيظهر في السجل
 // كـ«أسبوع /» (modules/me/missions.js سطر واحد).
-export const APP_VERSION='v9.573';
+// (v9.574) إصلاح: trSave() في modules/owner/tools.js كانت بتبعت body الخاص بـowner_save_goal_treasures
+// مباشرة بدل تغليفه بـp_config (الاسم المتوقع في الدالة) — فـPostgREST كان بيرجّع 404 («تعذّر التنفيذ») مع
+// «حفظ» التاريخ و«إضافة المحطة» و«تعديل المحطة» في «رحلة الكنوز» كلهم. سطر واحد. مفيش SQL.
+export const APP_VERSION='v9.574';
