@@ -181,7 +181,7 @@ export function awardsHtml(pending,history,SB,tab='all',tasmee=''){
     ${bulk.length?btn('gaAll',`اعتماد الكل: ${bulk.length} · ${total} كوبون`,''):''}
     ${shown.map(x=>row(`<b>${esc(x.student_name)}</b> · ${esc(x.grade||'')} · ${META[x.mission].icon}<br><small>${line(x)} · ${x.coupons} 🪙</small>${flags(x)}`,
       btn('gaOne','اعتماد',dd(x))+btn('gaNo','رفض',dd(x)))).join('')||`<p class="hint">${tab==='all'?'مفيش حاجة مستنية.':'مفيش حاجة مستنية في «'+GA_TABS.find(t=>t[0]===tab)[1]+'».'}</p>`}</div>`;
-  const log=`<div class="card2"><details><summary>السجل (${(history||[]).length})</summary>${(history||[]).map(h=>row(`${esc(h.student_name)} · ${h.mission==='book'?'سفر «'+esc(h.book_title||h.week)+'»':'أسبوع '+dm(h.week)} · ${h.coupons} 🪙 · ${names[h.status]}${h.approved_at?`<br><small>اعتُمد ${stamp(h.approved_at)}</small>`:''}${h.status==='voided'&&h.voided_at?`<br><small>اتلغى ${stamp(h.voided_at)}</small>`:''}`,
+  const log=`<div class="card2"><details><summary>السجل (${(history||[]).length})</summary>${(history||[]).map(h=>row(`${esc(h.student_name)} · ${h.mission==='book'?'سفر «'+esc(h.book_title||h.week)+'»':h.week==='once'?'مرة واحدة':'أسبوع '+dm(h.week)} · ${h.coupons} 🪙 · ${names[h.status]}${h.approved_at?`<br><small>اعتُمد ${stamp(h.approved_at)}</small>`:''}${h.status==='voided'&&h.voided_at?`<br><small>اتلغى ${stamp(h.voided_at)}</small>`:''}`,
       h.status==='approved'?btn('gaVoid','إلغاء',`data-id="${h.id}"`):btn('gaOne','اعتماد تاني',dd(h,h.week)))).join('')}</details></div>`;
   return gaBar(pending,tab)+card+tz+log;
 }
