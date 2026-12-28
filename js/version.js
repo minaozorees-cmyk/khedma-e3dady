@@ -70,4 +70,14 @@
 // (v9.574) إصلاح: trSave() في modules/owner/tools.js كانت بتبعت body الخاص بـowner_save_goal_treasures
 // مباشرة بدل تغليفه بـp_config (الاسم المتوقع في الدالة) — فـPostgREST كان بيرجّع 404 («تعذّر التنفيذ») مع
 // «حفظ» التاريخ و«إضافة المحطة» و«تعديل المحطة» في «رحلة الكنوز» كلهم. سطر واحد. مفيش SQL.
-export const APP_VERSION='v9.574';
+// (v9.575) «أهدافي» 3ج+3د — تفعيل كامل لـ«رحلة الكنوز»:
+//   3د (الصرف): قيد goal_awards.mission اتوسّع بـ'treasure' (additive) + goal_treasure_award_candidates() جديدة
+//   (supabase/goal_treasures.sql) + دمجها في owner_goal_pending/owner_goal_approve/owner_goal_history/
+//   owner_goal_reject2/get_my_goal_awards (supabase/goal_awards.sql، إضافات فقط — chapters/score/book/tasmee
+//   زي ما هم بالظبط). تبويب «🏆 الكنوز» جديد في «اعتماد المهمات» (GA_TABS في modules/me/missions.js) —
+//   «اعتماد الكل»/الرفض شغالين تلقائيًا (modules/owner/tools.js عام أصلًا، صفر لمس فيه).
+//   3ج (العرض): مسار «رحلة الكنوز» الفعلي (مسار منحني نيون + محطات متبادلة يمين/شمال + نبض + 4 حالات:
+//   🔒 مقفول/🎯 الحالي/🎁 جاهز للاستلام/✅ تم الاستلام) في modules/me/treasures.js (تفعيل كامل — كان منطق نقي
+//   بس) + css/treasures.css جديد. بينادى من modules/me/goals.js (سطر واحد في mountGoals، مستقل عن حالة
+//   الهدايا/المهمات) — صفر لمس في modules/me/index.js. «قريباً» بتتشال من عنوان الكارت بجافاسكريبت وقت النجاح فقط.
+export const APP_VERSION='v9.575';
