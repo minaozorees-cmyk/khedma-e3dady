@@ -77,6 +77,26 @@ export async function shrinkImage(file){
   }finally{ URL.revokeObjectURL(url); }
 }
 
+// (v9.581) طلبات الهدايا
+export const latestRequest=(list,id)=>(list||[]).find(r=>r.gift_id===id)||null;
+export const reqLabel=(r)=>!r?'':r.status==='pending'?'⏳ في انتظار الرد':r.status==='approved'?'✅ اتوافق عليها، مستنية التسليم':'';
+const REQ_ERR={insufficient:'رصيدك مش كفاية.',sold_out:'الكمية خلصت.',review:'حسابك محتاج مراجعة من خادمك.'};
+export async function studentRpc(fn,body){
+  const tk=await SY.studentToken(); if(!tk) throw new Error('auth');
+  const r=await fetch(BASE+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+tk,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const t=await r.text(); if(!r.ok) throw new Error((t&&JSON.parse(t).message)||'net');
+  return t?JSON.parse(t):null;
+}
+const myRequests=(pid)=>studentRpc('get_my_gift_requests',{p_profile:pid}).catch(()=>null);   // null = السيرفر مش جاهز ← واتساب بس
+
+export function reqRowsHtml(list){
+  if(!list) return '<div class="card2"><p class="hint">شغّل supabase/gift_requests.sql الأول، أو اتأكد من النت.</p></div>';
+  const st={pending:'⏳ معلّق',approved:'✅ موافق عليه',delivered:'🎁 اتسلّم',rejected:'✖ مرفوض'};
+  return `<div class="card2"><b>📨 طلبات الهدايا</b>${list.map(q=>`<div class="gr-row" style="border-top:1px solid var(--bg-3);padding:8px 0"><b>${esc(q.student_name)}</b> · ${esc(q.grade||'')}<br>
+    <small>${esc(q.gift_title)} · ${en(q.coupons)} كوبون · ${esc(new Date(q.created_at).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}))}</small><br><small>${st[q.status]||''}${q.status==='pending'?` · رصيده ${en(q.balance)} ${q.balance>=q.coupons?'✅ يكفي':'⚠️ لا يكفي'}`:''}${q.reject_reason?' · '+esc(q.reject_reason):''}</small>
+    ${q.status==='pending'?`<div><button class="btn" data-a="grOk" data-id="${esc(q.id)}">موافقة</button></div><input maxlength="300" placeholder="سبب الرفض"><button class="x" data-a="grNo" data-id="${esc(q.id)}">رفض الطلب</button>`:q.status==='approved'?`<div><button class="btn sec" data-a="grDone" data-id="${esc(q.id)}">تم التسليم</button></div>`:''}</div>`).join('')||'<p class="hint">مفيش طلبات.</p>'}</div>`;
+}
+
 // ===== عرض =====
 function css(){ if(document.getElementById('goals-css')) return; const l=document.createElement('link'); l.id='goals-css'; l.rel='stylesheet'; l.href=new URL('../../css/goals.css',import.meta.url).href; document.head.appendChild(l); }
 
@@ -122,7 +142,7 @@ export function pathRatio(gifts,balance){
   return gifts.length?1:0;
 }
 function stationHtml(g,status,balance,goals,p,top){
-  const sub=status==='done'?'اضغط لطلبها':status==='soldout'?'كلم خادمك لما يتوفر منها':'فاضلك '+en(remaining(g,balance))+' كوبون';
+  const sub=reqLabel(latestRequest(goals.requests,g.id))||(status==='done'?'اضغط لطلبها':status==='soldout'?'كلم خادمك لما يتوفر منها':'فاضلك '+en(remaining(g,balance))+' كوبون');
   const side=top?'top':p.x>180?'r':'l';
   return `<button type="button" class="gl-st gl-${status} gl-${side}" data-gid="${esc(g.id)}" style="top:${p.y-32}px"><span class="gl-node"><span class="gl-ic">${giftArt(g,goals)}</span><em>${esc(en(g.coupons))} كوبون</em></span><span class="gl-tx">${tagHtml(status)}<b>${esc(g.title)}</b><small>${esc(sub)}</small><span class="gl-prog"><i style="width:${Math.min(100,Math.round(balance/g.coupons*100))}%"></i></span><small class="gl-num">${esc(en(Math.min(balance,g.coupons)))} من ${esc(en(g.coupons))}</small></span></button>`;
 }
@@ -152,15 +172,19 @@ export function overlayHtml(goals,balance){
 
 function modalBody(g,status,balance,goals,profile){
   const reqLine=`<div class="gl-req">المطلوب: ${esc(en(g.coupons))} كوبون — رصيدك: ${esc(en(balance))} كوبون</div>`;
+  const rq=latestRequest(goals.requests,g.id), can=Array.isArray(goals.requests);
+  const link=goals.whatsapp?waLink(goals.whatsapp,requestMsg(profile&&profile.name,profile&&profile.grade,g.title)):'';
+  const wa=link?`<a class="${can?'gl-wa':'btn gl-ask'}" href="${esc(link)}" target="_blank" rel="noopener">${can?'💬 واتساب':'📲 اطلبها'}</a>`:'';
   let action='';
-  if(status==='done'){
-    const link=goals.whatsapp?waLink(goals.whatsapp,requestMsg(profile&&profile.name,profile&&profile.grade,g.title)):'';
-    action=link?`<a class="btn gl-ask" href="${esc(link)}" target="_blank" rel="noopener">📲 اطلبها</a>`:'<p class="hint">خادمك لسه ما حددش رقم واتساب لاستلام الطلبات.</p>';
+  if(reqLabel(rq)) action=`<p class="gl-req">${reqLabel(rq)}</p>${wa}`;
+  else if(status==='done'){
+    action=(can?`<button type="button" class="btn gl-ask" data-req="${esc(g.id)}">اطلبها</button>`:'')+wa||'<p class="hint">خادمك لسه ما حددش طريقة للطلب.</p>';
   }else if(status==='soldout'){
     action='<p class="hint">الكمية خلصت دلوقتي. كلم خادمك لو حابب يتوفر منها تاني.</p>';
   }else{
     action=`<button type="button" class="btn sec" disabled>فاضلك ${esc(en(remaining(g,balance)))} كوبون</button>`;
   }
+  if(rq&&rq.status==='rejected') action=`<p class="hint">✖ طلبك اللي فات اترفض: ${esc(rq.reason||'')}</p>`+action;
   return `<div class="gl-micon">${giftArt(g,goals,76)}</div><h3>${esc(g.title)}</h3><div class="gl-mtag">${tagHtml(status)}</div>${reqLine}${action}`;
 }
 
@@ -176,6 +200,7 @@ export async function mountGoals({profile,slot}){
   const missions=visibleMissions(await fetchMissions(profile.id));   // (v9.567)
   if(!goals.gifts.length&&!missions.length) return;   // أوفلاين/غير مفعّلة/بدون هدايا: يفضل «رحلة الكنوز — قريباً» زي ما هي
   [balance,goals.images]=await Promise.all([fetchBalance(profile.id),fetchImages()]);
+  goals.requests=await myRequests(profile.id);
   css();
   goals.missions=missions;
   goals.useImg=!slot.closest('.me-noimg');   // «عرض الأيقونات المجسّمة»
@@ -210,5 +235,14 @@ export function openOverlay(goals,balance,profile){
     ov.querySelector('#glModalBody').innerHTML=modalBody(g,statusOf(g,balance,nextId),balance,goals,profile);
     modal.hidden=false;
   };
-  modal.addEventListener('click',(e)=>{ if(e.target===modal) modal.hidden=true; });
+  modal.addEventListener('click',async(e)=>{
+    const rb=e.target.closest('[data-req]');
+    if(rb){ rb.disabled=true;
+      try{ await studentRpc('request_gift',{p_profile:profile.id,p_gift:rb.dataset.req});
+        goals.requests=[{gift_id:rb.dataset.req,status:'pending'},...goals.requests];
+        const sm=ov.querySelector(`.gl-st[data-gid="${CSS.escape(rb.dataset.req)}"] .gl-tx>small`); if(sm) sm.textContent=reqLabel(goals.requests[0]);
+        rb.outerHTML='<p class="gl-req">⏳ في انتظار الرد</p>';
+      }catch(x){ rb.disabled=false; rb.textContent=REQ_ERR[x.message]||'ما اتبعتش، اتأكد من النت وجرّب تاني'; }
+      return;
+    } if(e.target===modal) modal.hidden=true; });
 }
