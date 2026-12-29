@@ -1,7 +1,7 @@
 // أدوات المالك (v9.6): نسخة احتياطية كاملة + ترقية الصفوف آخر السنة + (v9.24) زر تنشيط Supabase يدوياً. للمالك فقط (الحماية الفعلية: RLS + promote_grades).
 import {api,all,errMsg,fmt,dayDiff,SB} from '../../js/sapi.js';
 import {esc} from '../../js/consts.js';
-import {ICON_SET,iconHtml,imgFallback,en as glEn,okImage,photoHtml,shrinkImage,reqRowsHtml} from '../me/goals.js';   // (v9.564) «أهدافي»: نفس قائمة الأيقونات المسموحة
+import {ICON_SET,iconHtml,imgFallback,en as glEn,okImage,photoHtml,shrinkImage,reqRowsHtml,ownerRoundsHtml} from '../me/goals.js';   // (v9.564) «أهدافي»: نفس قائمة الأيقونات المسموحة
 import {ownerHtml as msHtml,readOwner as msRead,checkSave as msCheck,awardsHtml as gaHtml,bulkItems as gaBulk,filterPending as gaFilter,tasmeeHtml as gtHtml} from '../me/missions.js';   // (v9.566 + v9.569 تسميع)
 import {achieved as trAchieved,totalCoupons as trTotal} from '../me/treasures.js';   // (v9.573) «رحلة الكنوز» — منطق المعاينة فقط هنا
 const GR=['الأول الإعدادي','الثاني الإعدادي','الثالث الإعدادي'];
@@ -109,6 +109,7 @@ export async function mount(el,{role}={}){
         <div id="glErr" class="err"></div>
         <button class="btn" style="${SB}" data-a="glAdd">إضافة الهدية</button></div>
       <div data-gl="ms">${msHtml(S.missions,SB)}</div>
+      <div class="card2" data-gl="ms">${ownerRoundsHtml(S.rounds)}</div>
       <div data-gl="req">${reqRowsHtml(S.requests)}</div>
       <div data-gl="ga">${gaBlock()}</div>
       <div data-gl="treasures">${trBlock()}</div>
@@ -174,6 +175,7 @@ export async function mount(el,{role}={}){
       try{ const g=await api('/rest/v1/rpc/owner_get_goals',{method:'POST',body:{}}); if(g) S.goals={active:!!g.active,whatsapp:g.whatsapp||'',gifts:Array.isArray(g.gifts)?g.gifts:[]}; }catch(x){}   // (v9.564) فشل جلب أهدافي لا يوقف باقي الصفحة
       try{ S.goals.images=await api('/rest/v1/rpc/get_goal_images',{method:'POST',body:{}})||{}; }catch(x){}   // (v9.579)
       try{ S.requests=await api('/rest/v1/rpc/owner_get_gift_requests',{method:'POST',body:{}}); }catch(x){ S.requests=null; }   // (v9.581)
+      try{ S.rounds=await api('/rest/v1/rpc/owner_get_mission_rounds',{method:'POST',body:{}}); }catch(x){ S.rounds=null; }   // (v9.583)
       try{ S.missions=await api('/rest/v1/rpc/owner_get_goal_missions',{method:'POST',body:{}}); }catch(x){}   // (v9.566)
       try{ const g=await api('/rest/v1/rpc/owner_get_goal_treasures',{method:'POST',body:{}}); if(g) S.treasures={active:!!g.active,start:g.start||'',items:Array.isArray(g.items)?g.items:[],rev:g.rev||0}; }catch(x){}   // (v9.573) فشل جلب الكنوز لا يوقف باقي الصفحة
       try{ S.tasmeeProfiles=(await all('/rest/v1/profiles?select=id,name,grade&deleted_at=is.null&archived_at=is.null&order=name.asc'))||[]; }catch(x){}   // (v9.569) تسميع
@@ -330,6 +332,14 @@ export async function mount(el,{role}={}){
       const body={p_id:q.id}; if(a==='grNo'){ body.p_reason=box.querySelector('input').value.trim(); if(!body.p_reason){ say('اكتب سبب الرفض الأول.'); return; } }
       const fn={grOk:'owner_approve_gift_request',grNo:'owner_reject_gift_request',grDone:'owner_deliver_gift_request'}[a];
       try{ await api('/rest/v1/rpc/'+fn,{method:'POST',body}); }catch(x){ say('ما اتنفذش: ممكن الرصيد مش كفاية، أو الكمية خلصت، أو الطلب اتغير.'); return; }
+      say('تم ✅'); await load();
+    },t);
+    else if(a==='rdSave'||a==='rdOk'||a==='rdNo') run(async()=>{   // (v9.583)
+      let fn='owner_save_mission_round', body;
+      if(a==='rdSave'){ const box=t.closest('.rd-form'), p={}; box.querySelectorAll('input').forEach(x=>p[x.name]=x.type==='checkbox'?x.checked:Number(x.value)); body={p_mission:box.dataset.m,p}; }
+      else{ const r=S.rounds.ready[t.dataset.i]; if(!t.dataset.sure){ t.dataset.sure='1'; t.textContent=a==='rdOk'?`تأكيد صرف ${r.coupons} كوبون`:'تأكيد الرفض (العد من الصفر)'; return; }
+        fn='owner_decide_mission_round'; body={p_key:r.key,p_mission:r.mission,p_ok:a==='rdOk'}; }
+      try{ await api('/rest/v1/rpc/'+fn,{method:'POST',body}); }catch(x){ say('ما اتنفذش: راجع الأرقام (المضاعف من 1 لـ 5، والحد الأقصى مش أقل من البداية) أو النت.'); return; }
       say('تم ✅'); await load();
     },t);
     else if(a==='glImgDel') glSetImage(t.closest('.gl-row').dataset.gid,null);
