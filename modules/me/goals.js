@@ -97,6 +97,22 @@ export function reqRowsHtml(list){
     ${q.status==='pending'?`<div><button class="btn" data-a="grOk" data-id="${esc(q.id)}">موافقة</button></div><input maxlength="300" placeholder="سبب الرفض"><button class="x" data-a="grNo" data-id="${esc(q.id)}">رفض الطلب</button>`:q.status==='approved'?`<div><button class="btn sec" data-a="grDone" data-id="${esc(q.id)}">تم التسليم</button></div>`:''}</div>`).join('')||'<p class="hint">مفيش طلبات.</p>'}</div>`;
 }
 
+// (v9.583) المهمات بالجولات
+const RN={chapters:['📖','إصحاحات متتالية'],score:['💯','درجة كاملة'],book:['🏁','إنهاء أسفار']};
+export function roundsHtml(list){
+  return (list||[]).filter(r=>RN[r.mission]).map(r=>{ const h=Math.min(r.have,r.need);
+    return `<div class="gl-rd"><b>${RN[r.mission][0]} ${RN[r.mission][1]}: ${en(r.need)}</b><small>جولة ${en(r.round)} · 🪙 ${en(r.coupons)} كوبون</small><span class="gl-prog"><i style="width:${Math.round(h/r.need*100)}%"></i></span><small>${h>=r.need?'⏳ في انتظار الاعتماد':`${en(h)} من ${en(r.need)}`}</small></div>`; }).join('');
+}
+export function ownerRoundsHtml(d){
+  if(!d) return '<p class="hint">للجولات المتضاعفة شغّل supabase/mission_rounds.sql.</p>';
+  const fields=[['base','البداية',3],['factor','المضاعف',2],['max','الحد الأقصى',24],['coupons','الكوبونات',10]];
+  const forms=Object.entries(RN).map(([k,[ic,name]])=>{ const c=d.cfg[k]||{};
+    return `<div class="rd-form" data-m="${k}" style="border-top:1px solid var(--bg-3);padding:8px 0"><b>${ic} ${name}</b><br><label><input type="checkbox" name="active"${c.active?' checked':''}> شغّالة</label>
+      ${fields.map(([n,l,def])=>`<label style="display:inline-block;width:45%">${l}<input type="number" min="1" name="${n}" value="${esc(c[n]??def)}"></label>`).join(' ')}<button class="btn" data-a="rdSave">حفظ</button></div>`; }).join('');
+  const ready=d.ready.map((r,i)=>`<div style="border-top:1px solid var(--bg-3);padding:8px 0"><b>${esc(r.name)}</b> · ${esc(r.grade||'')}${r.dup?' ⚠️ اسم مكرر':''}<br><small>${RN[r.mission][1]} · جولة ${en(r.round)} · ${en(r.have)} من ${en(r.need)} · ${en(r.coupons)} كوبون</small><br><button class="btn" data-a="rdOk" data-i="${i}">اعتماد</button> <button class="x" data-a="rdNo" data-i="${i}">رفض</button></div>`).join('');
+  return `<b>🔁 المهمات المتضاعفة</b>${forms}<b>في انتظار اعتمادك (${en(d.ready.length)})</b>${ready||'<p class="hint">مفيش.</p>'}`;
+}
+
 // ===== عرض =====
 function css(){ if(document.getElementById('goals-css')) return; const l=document.createElement('link'); l.id='goals-css'; l.rel='stylesheet'; l.href=new URL('../../css/goals.css',import.meta.url).href; document.head.appendChild(l); }
 
@@ -155,7 +171,8 @@ export function overlayHtml(goals,balance){
   const track=n?`<div class="gl-track" style="height:${L.H}px"><svg viewBox="0 0 360 ${L.H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="glGrad" gradientUnits="userSpaceOnUse" x1="0" y1="${L.H}" x2="0" y2="0"><stop offset="0" stop-color="#00F0FF"/><stop offset=".35" stop-color="#FFD700"/><stop offset=".65" stop-color="#A855F7"/><stop offset="1" stop-color="#FF007F"/></linearGradient></defs>${path('gl-dim')}${path('gl-flow')}${off<1000?path('gl-lit',lit)+path('gl-core',lit):''}</svg>${gifts.map((g,i)=>stationHtml(g,statusOf(g,balance,nextId),balance,goals,L.pts[i],i===n-1)).join('')}</div>`
     :'<div class="gl-track"><p class="gl-empty">لسه ماحددش خادمك هدايا على الخط ده.</p></div>';
   const line=next?`باقي ${en(remaining(next,balance))} كوبون لـ «${next.title}»`:n?(got===n?'وصلت لقمة الجوائز 👑':'الهدايا الباقية نفدت دلوقتي'):'الهدايا لسه ما اتضافتش';
-  const tasks=missionsHtml(goals.missions||[]);
+  const rounds=roundsHtml(goals.rounds), on=new Set((goals.rounds||[]).map(r=>r.mission));
+  const tasks=rounds+missionsHtml((goals.missions||[]).filter(m=>!on.has(m.key||m.mission)));
   return `<div class="gl-wrap" dir="rtl">
     <div class="gl-head"><button type="button" class="gl-x" aria-label="إغلاق">✕</button><b>مسارك الخاص نحو الجوائز</b><span class="gl-lvl">${n?`وصلت لـ ${got} من ${n}`:''}</span></div>
     <div class="gl-bal"><div class="gl-row"><i class="gl-bolt">⚡</i><div><small>رصيد كوبوناتك الحالي</small><b>${esc(en(balance))} كوبون</b></div></div>
@@ -201,6 +218,7 @@ export async function mountGoals({profile,slot}){
   if(!goals.gifts.length&&!missions.length) return;   // أوفلاين/غير مفعّلة/بدون هدايا: يفضل «رحلة الكنوز — قريباً» زي ما هي
   [balance,goals.images]=await Promise.all([fetchBalance(profile.id),fetchImages()]);
   goals.requests=await myRequests(profile.id);
+  goals.rounds=await studentRpc('get_my_mission_rounds',{p_profile:profile.id}).catch(()=>[]);
   css();
   goals.missions=missions;
   goals.useImg=!slot.closest('.me-noimg');   // «عرض الأيقونات المجسّمة»
