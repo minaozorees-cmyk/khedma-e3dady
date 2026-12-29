@@ -1,7 +1,7 @@
 // أدوات المالك (v9.6): نسخة احتياطية كاملة + ترقية الصفوف آخر السنة + (v9.24) زر تنشيط Supabase يدوياً. للمالك فقط (الحماية الفعلية: RLS + promote_grades).
 import {api,all,errMsg,fmt,dayDiff,SB} from '../../js/sapi.js';
 import {esc} from '../../js/consts.js';
-import {ICON_SET,iconHtml,imgFallback,en as glEn,okImage,photoHtml,shrinkImage} from '../me/goals.js';   // (v9.564) «أهدافي»: نفس قائمة الأيقونات المسموحة
+import {ICON_SET,iconHtml,imgFallback,en as glEn,okImage,photoHtml,shrinkImage,reqRowsHtml} from '../me/goals.js';   // (v9.564) «أهدافي»: نفس قائمة الأيقونات المسموحة
 import {ownerHtml as msHtml,readOwner as msRead,checkSave as msCheck,awardsHtml as gaHtml,bulkItems as gaBulk,filterPending as gaFilter,tasmeeHtml as gtHtml} from '../me/missions.js';   // (v9.566 + v9.569 تسميع)
 import {achieved as trAchieved,totalCoupons as trTotal} from '../me/treasures.js';   // (v9.573) «رحلة الكنوز» — منطق المعاينة فقط هنا
 const GR=['الأول الإعدادي','الثاني الإعدادي','الثالث الإعدادي'];
@@ -109,6 +109,7 @@ export async function mount(el,{role}={}){
         <div id="glErr" class="err"></div>
         <button class="btn" style="${SB}" data-a="glAdd">إضافة الهدية</button></div>
       <div data-gl="ms">${msHtml(S.missions,SB)}</div>
+      <div data-gl="req">${reqRowsHtml(S.requests)}</div>
       <div data-gl="ga">${gaBlock()}</div>
       <div data-gl="treasures">${trBlock()}</div>
       <div class="card2"><b>🟢 تنشيط Supabase (Keep-Alive)</b>
@@ -129,7 +130,7 @@ export async function mount(el,{role}={}){
     if(!only){ root.querySelectorAll('[data-gl]').forEach(n=>n.remove()); return; }
     [...root.children].forEach(n=>{ if(n.id!=='msg'&&!n.dataset.gl) n.remove(); });
     const n=S.pending?S.pending.length:0, bar=document.createElement('div'); bar.className='tabs2';
-    bar.innerHTML=[['gifts','خط الهدايا'],['ms','المهمات'],['ga','اعتماد المهمات'+(n?` (${n})`:'')],['treasures','🏆 رحلة الكنوز']].map(([k,l])=>`<button data-a="glTab" data-g="${k}" style="font-size:.8rem;padding:9px 4px">${l}</button>`).join('');
+    bar.innerHTML=[['gifts','خط الهدايا'],['req','📨 طلبات'+((S.requests||[]).filter(x=>x.status==='pending').length?` (${S.requests.filter(x=>x.status==='pending').length})`:'')],['ms','المهمات'],['ga','اعتماد المهمات'+(n?` (${n})`:'')],['treasures','🏆 رحلة الكنوز']].map(([k,l])=>`<button data-a="glTab" data-g="${k}" style="font-size:.8rem;padding:9px 4px">${l}</button>`).join('');
     root.prepend(bar); showGl();
   }
   function showGl(){   // إخفاء/إظهار بس، عشان اللي اتكتب ومتحفظش ما يضيعش
@@ -172,6 +173,7 @@ export async function mount(el,{role}={}){
       try{ const b=await api('/rest/v1/rpc/get_header_banner',{method:'POST',body:{}}); if(b) S.banner={url:b.url||'',enabled:!!b.enabled}; }catch(x){}   // (v9.552) فشل جلب البانر لا يوقف باقي الصفحة
       try{ const g=await api('/rest/v1/rpc/owner_get_goals',{method:'POST',body:{}}); if(g) S.goals={active:!!g.active,whatsapp:g.whatsapp||'',gifts:Array.isArray(g.gifts)?g.gifts:[]}; }catch(x){}   // (v9.564) فشل جلب أهدافي لا يوقف باقي الصفحة
       try{ S.goals.images=await api('/rest/v1/rpc/get_goal_images',{method:'POST',body:{}})||{}; }catch(x){}   // (v9.579)
+      try{ S.requests=await api('/rest/v1/rpc/owner_get_gift_requests',{method:'POST',body:{}}); }catch(x){ S.requests=null; }   // (v9.581)
       try{ S.missions=await api('/rest/v1/rpc/owner_get_goal_missions',{method:'POST',body:{}}); }catch(x){}   // (v9.566)
       try{ const g=await api('/rest/v1/rpc/owner_get_goal_treasures',{method:'POST',body:{}}); if(g) S.treasures={active:!!g.active,start:g.start||'',items:Array.isArray(g.items)?g.items:[],rev:g.rev||0}; }catch(x){}   // (v9.573) فشل جلب الكنوز لا يوقف باقي الصفحة
       try{ S.tasmeeProfiles=(await all('/rest/v1/profiles?select=id,name,grade&deleted_at=is.null&archived_at=is.null&order=name.asc'))||[]; }catch(x){}   // (v9.569) تسميع
@@ -320,6 +322,15 @@ export async function mount(el,{role}={}){
       const cur=S.goals.gifts.find(x=>x.id===gid), sort=cur?cur.sort:0;
       const g=await api('/rest/v1/rpc/owner_save_goal_gift',{method:'POST',body:{p_id:gid,p_title:title,p_icon:icon,p_coupons:coupons,p_stock:stock,p_active:active,p_sort:sort}});
       S.goals.gifts=S.goals.gifts.map(x=>x.id===gid?g:x); say('تم الحفظ ✅'); paint();
+    },t);
+    else if(a==='grOk'||a==='grNo'||a==='grDone') run(async()=>{   // (v9.581) التأكيد جوه الصفحة
+      const q=(S.requests||[]).find(x=>x.id===t.dataset.id), box=t.closest('.gr-row'); if(!q) return;
+      if(a==='grOk'&&!t.dataset.sure){ t.dataset.sure='1'; t.textContent=`تأكيد خصم ${q.coupons} كوبون من ${q.student_name}`;
+        const c=document.createElement('button'); c.className='btn sec'; c.textContent='إلغاء'; c.onclick=(ev)=>{ ev.stopPropagation(); delete t.dataset.sure; t.textContent='موافقة'; c.remove(); }; t.after(c); return; }
+      const body={p_id:q.id}; if(a==='grNo'){ body.p_reason=box.querySelector('input').value.trim(); if(!body.p_reason){ say('اكتب سبب الرفض الأول.'); return; } }
+      const fn={grOk:'owner_approve_gift_request',grNo:'owner_reject_gift_request',grDone:'owner_deliver_gift_request'}[a];
+      try{ await api('/rest/v1/rpc/'+fn,{method:'POST',body}); }catch(x){ say('ما اتنفذش: ممكن الرصيد مش كفاية، أو الكمية خلصت، أو الطلب اتغير.'); return; }
+      say('تم ✅'); await load();
     },t);
     else if(a==='glImgDel') glSetImage(t.closest('.gl-row').dataset.gid,null);
     else if(a==='glDelGift') run(async()=>{
