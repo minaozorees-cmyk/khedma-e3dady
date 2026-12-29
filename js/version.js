@@ -81,4 +81,4 @@
 //   بس) + css/treasures.css جديد. بينادى من modules/me/goals.js (سطر واحد في mountGoals، مستقل عن حالة
 //   الهدايا/المهمات) — صفر لمس في modules/me/index.js. «قريباً» بتتشال من عنوان الكارت بجافاسكريبت وقت النجاح فقط.
 // v9.577: شاشة «افتح رحلتك» بشكل «مسارك الخاص نحو الجوائز» (واجهة فقط، بدون SQL).
-export const APP_VERSION='v9.581';
+export const APP_VERSION='v9.583';
