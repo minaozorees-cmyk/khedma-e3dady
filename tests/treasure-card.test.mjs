@@ -1,0 +1,22 @@
+// v9.587: حالات كارت «رحلة الكنوز». تشغيل: node tests/treasure-card.test.mjs
+import assert from 'node:assert/strict';
+const {cardView:c,offlineView:off}=await import('../modules/me/treasures.js');
+const s=(state,x)=>({state,books:['mar'],...x}), all=(v)=>v.lines.join(' | ');
+assert.equal(c(null),null); assert.equal(c(s('soon')),null);
+assert.equal(c(s('date',{date:'2027-01-05'})).title,'05/01/2027');
+assert.equal(c(s('date',{date:'2027-01-05'})).button,'');
+assert.equal(c(s('open'),{mar:'مرقس'}).button,'ابدأ الرحلة');
+assert.match(all(c(s('open'),{mar:'مرقس'})),/مرقس/);
+assert.equal(c(s('resume',{left:12})).left,12);
+assert.equal(c(s('resume',{left:null})).left,null);
+assert.match(all(c(s('done',{score:80,tier:75,correct:33,finished:true}))),/33\/40.*80\/100.*بانتظار/);
+assert.match(all(c(s('done',{score:80,tier:75,approved:true}))),/المضافة: 75/);
+assert.doesNotMatch(all(c(s('done',{score:80,tier:75}))),/\/40/);
+assert.match(all(c(s('done',{score:5,tier:0,finished:true}))),/مفيش كوبونات/);
+assert.equal(c(s('ended',{score:null})).lines.length,1);
+assert.match(all(c(s('ended',{score:30,tier:25}))),/ما كملتش.*30\/100/);
+assert.equal(c(s('ended',{score:30,tier:25})).button,'');
+assert.equal(off(null),null);
+assert.equal(off(c(s('open'))).button,'محتاج نت'); assert.equal(off(c(s('resume',{left:9}))).left,null);
+assert.equal(off(c(s('done',{score:80,tier:75}))).button,'');
+console.log('treasure-card: OK');
