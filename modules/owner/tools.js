@@ -176,6 +176,7 @@ export async function mount(el,{role}={}){
     const title=(id)=>(books.find(b=>b.id===id)||{title:id}).title;
     const per=(c)=>Object.keys(c||{}).map(id=>`${esc(title(id))}: ${glEn(c[id])}`).join(' · ');
     return head+`
+      <a class="btn sec" style="${SB}" href="${new URL('../../pages/treasure-island.html?preview=1',import.meta.url).href}">🎮 تجربة اللعبة</a>
       ${T.msg?`<div class="${T.msg.bad?'err':'hint'}" role="status">${esc(T.msg.t)}</div>`:''}
       <p class="hint">الحالة: <b>${esc(trxStatus(i)).replace(/\d{4}-\d{2}-\d{2}/g,'<bdi dir="ltr">$&</bdi>')}</b><br>الأسئلة: ${glEn(total)}${total?' ('+per(i.counts)+')':''} · بدأوا: ${glEn(i.started)}</p>
       <label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="trxOn" type="checkbox" ${T.form.visible?'checked':''}> إظهار الامتحان للمخدومين</label>
