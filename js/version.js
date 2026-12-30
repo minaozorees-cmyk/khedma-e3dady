@@ -83,4 +83,5 @@
 // v9.577: شاشة «افتح رحلتك» بشكل «مسارك الخاص نحو الجوائز» (واجهة فقط، بدون SQL).
 // v9.585: «رحلة الكنوز» المرحلة 2 — تبويب المالك (تواريخ بداية/نهاية، رفع JSON، نتائج، اعتماد) + supabase/treasure_exam_dates.sql (قفل صارم للجميع + نتيجة جزئية).
 // v9.586: «رحلة الكنوز» المرحلة 3 — pages/treasure-island.html مربوطة بالسيرفر + «تجربة اللعبة» للمالك + supabase/treasure_exam_state.sql.
-export const APP_VERSION='v9.586';
+// v9.587: «رحلة الكنوز» المرحلة 4 — كارت المخدوم في «حسابي» بحالاته + supabase/treasure_exam_card.sql.
+export const APP_VERSION='v9.587';
