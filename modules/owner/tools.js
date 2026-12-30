@@ -98,6 +98,43 @@ const TRX_ERR={bad_count:'عدد الأسئلة لازم من 40 لـ 100.',no_b
   open_date_required:'لازم تحدد تاريخ البداية قبل الإظهار.',not_eligible:'المحاولة دي لسه مفتوحة أو مجموعها أقل من 10.',already_approved:'اتعتمدت قبل كده.',
   start_required:'حدد تاريخ بداية الكوبونات من المحفظة الأول.',unknown_student:'المخدوم ده مش موجود (ممكن اتمسح).'};
 export const trxErr=(x)=>TRX_ERR[x&&x.body&&x.body.message]||errMsg(x);
+// (v9.588) «تحديد الأسفار» — كارت قابل للطي. عرض بس: نفس .trx-book ونفس S.trx.sel.
+let trxBooksOpen=false;   // مقفول افتراضياً؛ على مستوى الملف عشان يفضل بعد إعادة الرسم وإعادة فتح القسم
+const TRX_BOOKS_CSS=`<style>
+.trxb{border:1px solid var(--line-2);border-radius:14px;background:var(--bg-2);overflow:hidden;margin:8px 0}
+.trxb-head{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:10px 12px;background:none;border:0;color:var(--ink);font-family:'Cairo',sans-serif;font-weight:700;font-size:.95rem;cursor:pointer;text-align:start}
+.trxb-head:focus-visible{outline-offset:-3px}
+.trxb-head svg{flex:none;fill:none;stroke:var(--gold);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.trxb-title{flex:1;min-width:0;color:var(--gold)}
+.trxb-count{flex:none;font-size:.75rem;padding:2px 10px;border-radius:99px;border:1px solid var(--line-2);background:var(--bg-3)}
+.trxb-arrow{transition:transform .25s ease}
+.trxb.open .trxb-arrow{transform:rotate(180deg)}
+.trxb-wrap{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .25s ease,visibility 0s .25s}
+.trxb.open .trxb-wrap{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .25s ease}
+.trxb-clip{min-height:0;overflow:hidden}
+.trxb-body{padding:10px;border-top:1px solid var(--line)}
+.trxb-tools{display:flex;gap:8px;margin-bottom:8px}
+.trxb-tools .btn{flex:1;margin:0;min-height:40px;padding:6px 10px;font-size:.85rem}
+.trxb .trxb-row{display:flex;align-items:center;gap:10px;min-height:38px;margin:4px 0 0;padding:5px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:.9rem}
+.trxb .trxb-row.on{background:color-mix(in srgb,var(--blue) 14%,transparent);box-shadow:inset -4px 0 0 var(--gold)}
+.trxb .trxb-row input[type=checkbox]{flex:none;width:18px;height:18px;margin:0;padding:0;accent-color:var(--blue)}
+.trxb-row span{min-width:0}
+@media (prefers-reduced-motion:reduce){.trxb-wrap,.trxb.open .trxb-wrap,.trxb-arrow{transition:none}}
+</style>`;
+export function trxBooksHtml(books,sel,open){
+  const n=books.filter(b=>sel.includes(b.id)).length;
+  return TRX_BOOKS_CSS+`<div class="trxb${open?' open':''}">
+    <button type="button" class="trxb-head" data-a="trxBooks" aria-expanded="${!!open}" aria-controls="trxbBody">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 4.8 6.5 4.5 3 5v14c3.5-.5 7-.2 9 1.5 2-1.7 5.5-2 9-1.5V5c-3.5-.5-7-.2-9 1.5zM12 6.5v14"/></svg>
+      <span class="trxb-title">تحديد الأسفار</span>
+      <span class="trxb-count">المختار: ${glEn(n)} من ${glEn(books.length)}</span>
+      <svg class="trxb-arrow" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <div class="trxb-wrap" id="trxbBody"><div class="trxb-clip"><div class="trxb-body">
+      <div class="trxb-tools"><button type="button" class="btn sec" data-a="trxBooksAll"${n===books.length?' disabled':''}>تحديد الكل</button><button type="button" class="btn sec" data-a="trxBooksNone"${sel.length?'':' disabled'}>إلغاء التحديد</button></div>
+      ${books.length?books.map(b=>{ const on=sel.includes(b.id); return `<label class="trxb-row${on?' on':''}"><input type="checkbox" class="trx-book" value="${esc(b.id)}" ${on?'checked':''}> <span>${esc(b.title)} <small dir="ltr">(${esc(b.id)})</small></span></label>`; }).join(''):'<p class="hint">مفيش أسفار اتحملت.</p>'}
+    </div></div></div></div>`;
+}
 export async function mount(el,{role}={}){
   if(role!=='owner'){ el.innerHTML='<div class="ph">هذه الصفحة للمالك فقط.</div>'; return; }
   const S={profiles:[],last:'',busy:false,banner:{url:'',enabled:false},goals:{active:false,whatsapp:'',gifts:[]},missions:null,pending:null,history:[],tasmeeProfiles:[],trx:{info:null,rows:null,books:[],sel:[],form:{visible:false,start:'',end:''},raw:'',draft:null,msg:null}};
@@ -169,7 +206,7 @@ export async function mount(el,{role}={}){
   const gaBlock=()=>gaHtml(S.pending,S.history,SB,gaTab,gtHtml(S.missions,S.tasmeeProfiles,SB));   // (v9.572)
   // (v9.585) «رحلة الكنوز» — امتحان شامل: الظهور والتواريخ · الأسفار · الأسئلة · النتائج
   const trBlock=()=>{
-    const T=S.trx, i=T.info, head='<div class="card2"><b>🏆 رحلة الكنوز</b>';
+    const T=S.trx, i=T.info, head='<div class="card2"><div class="trx-hero" style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><img src="img/me/trophy.png" alt="" width="44" height="44" style="object-fit:contain"><b style="flex:1;font-size:1.2rem">رحلة الكنوز</b><img src="img/me/chest.png" alt="" width="84" height="84" style="object-fit:contain"></div>';   // (v9.588)
     if(!i||!i.today) return head+'<p class="warn">لازم تشغّل supabase/treasure_exam_dates.sql في Supabase (أو مفيش نت)، وبعدها افتح الصفحة تاني.</p></div>';
     const total=Object.values(i.counts||{}).reduce((s,n)=>s+Number(n),0), locked=i.started>0, d=T.draft;
     const known=T.books.map(b=>b.id), books=[...T.books,...(i.books||[]).filter(id=>!known.includes(id)).map(id=>({id,title:id}))];
@@ -186,7 +223,7 @@ export async function mount(el,{role}={}){
       <button class="btn" style="${SB}" data-a="trxSave">حفظ</button>
       <h4 style="margin:16px 0 6px">الأسفار والأسئلة</h4>
       ${locked?'<p class="warn">الأسئلة مقفولة لأن فيه مخدوم بدأ. للتغيير اعمل «امتحان جديد».</p>':`
-      ${books.length?books.map(b=>`<label style="display:flex;align-items:center;gap:8px;margin:6px 0"><input type="checkbox" class="trx-book" value="${esc(b.id)}" ${T.sel.includes(b.id)?'checked':''}> <span>${esc(b.title)} <small dir="ltr">(${esc(b.id)})</small></span></label>`).join(''):'<p class="hint">مفيش أسفار اتحملت.</p>'}
+      ${trxBooksHtml(books,T.sel,trxBooksOpen)}
       <p class="hint">في الملف، قيمة book لازم تكون المعرّف اللي بين القوسين. الأسفار بتتحفظ مع رفع الأسئلة.</p>
       <label class="btn sec" style="width:auto;cursor:pointer">📄 اختار ملف JSON<input type="file" id="trxFile" accept=".json,application/json,text/plain" hidden></label>
       <details style="margin:8px 0" ${T.pasteOpen?'open':''}><summary>أو الصق JSON</summary><textarea id="trxPaste" rows="6" dir="ltr" style="width:100%">${esc(T.raw)}</textarea><button class="btn sec" style="${SB}" data-a="trxPasted">افحص النص</button></details>
@@ -413,6 +450,9 @@ export async function mount(el,{role}={}){
       catch(x){ trxSay(trxErr(x),true); return; }
       await trxReload(); trxSay('تم الحفظ ✅');
     },t);
+    else if(a==='trxBooks'){   // (v9.588) من غير إعادة رسم عشان الحركة تبقى ناعمة
+      trxBooksOpen=!trxBooksOpen; t.closest('.trxb').classList.toggle('open',trxBooksOpen); t.setAttribute('aria-expanded',trxBooksOpen); }
+    else if(a==='trxBooksAll'||a==='trxBooksNone'){ S.trx.sel=a==='trxBooksAll'?[...root.querySelectorAll('.trx-book')].map(x=>x.value):[]; trxCheck(S.trx.raw); }
     else if(a==='trxPasted'){ S.trx.pasteOpen=true; trxCheck($('#trxPaste').value); }
     else if(a==='trxUpload') run(async()=>{
       const d=S.trx.draft; if(!d||d.errors.length) return;
