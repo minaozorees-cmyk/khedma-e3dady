@@ -3,7 +3,6 @@ import {api,all,errMsg,fmt,dayDiff,SB} from '../../js/sapi.js';
 import {esc} from '../../js/consts.js';
 import {ICON_SET,iconHtml,imgFallback,en as glEn,okImage,photoHtml,shrinkImage,reqRowsHtml,ownerRoundsHtml} from '../me/goals.js';   // (v9.564) «أهدافي»: نفس قائمة الأيقونات المسموحة
 import {ownerHtml as msHtml,readOwner as msRead,checkSave as msCheck,awardsHtml as gaHtml,bulkItems as gaBulk,filterPending as gaFilter,tasmeeHtml as gtHtml} from '../me/missions.js';   // (v9.566 + v9.569 تسميع)
-import {achieved as trAchieved,totalCoupons as trTotal} from '../me/treasures.js';   // (v9.573) «رحلة الكنوز» — منطق المعاينة فقط هنا
 const GR=['الأول الإعدادي','الثاني الإعدادي','الثالث الإعدادي'];
 const TABLES=[['profiles','id'],['results','id'],['sessions','id'],['book_opens','id'],['books','id'],['messages','id'],['message_targets','message_id,profile_id'],['message_reads','message_id,profile_id'],
   ['meetings','id'],['attendance','meeting_id,profile_id'],['followups','id'],['requests','id'],['audit_log','id'],['app_meta','key']];
@@ -40,39 +39,68 @@ function glListHtml(gifts,images={}){   // (v9.564) صف تعديل لكل هد�
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" style="${SB}" data-a="glSaveGift">حفظ</button><button class="x" style="${SB}" data-a="glDelGift">🗑️ حذف نهائي</button></div>
     </div>`).join('');
 }
-// (v9.573) «رحلة الكنوز» — محرر المحطات: صف واحد لكل محطة (اسم/عدد إصحاحات/كوبونات/إظهار) — بدون زر حذف (الحذف ممنوع سيرفريًا، الإخفاء فقط)
-function trListHtml(items){
-  if(!items.length) return '<p class="hint">لسه مفيش محطات مضافة.</p>';
-  return items.map(it=>`
-    <div class="row tr-row" data-tid="${esc(it.id)}" style="display:block;margin-bottom:10px">
-      <div class="fld"><label>اسم المحطة</label><input class="trt" value="${esc(it.title)}" maxlength="80"></div>
-      <div class="fld"><label>عدد الإصحاحات المطلوب (من تاريخ البداية)</label><input class="trn" type="number" min="1" step="1" dir="ltr" value="${it.need}"></div>
-      <div class="fld"><label>الكوبونات</label><input class="trc" type="number" min="0" step="1" dir="ltr" value="${it.coupons}"></div>
-      <label style="display:flex;align-items:center;gap:8px;margin:6px 0"><input class="tra" type="checkbox" ${it.active!==false?'checked':''}> ظاهرة للمخدومين</label>
-      <button class="btn sec" style="${SB}" data-a="trSaveItem">حفظ</button>
-    </div>`).join('');
+// (v9.585) «رحلة الكنوز» — امتحان شامل (تبويب المالك). دوال نقية (بتتختبر في tests/treasure-owner.test.mjs) — السيرفر هو الحكم النهائي.
+const trxStr=(v)=>typeof v==='string'?v.trim():'';
+export function trxParse(text,books){   // فحص ملف الأسئلة قبل الرفع، برسائل فيها رقم السؤال
+  let j; try{ j=JSON.parse(String(text).replace(/^\uFEFF/,'').trim()); }catch(e){ return {errors:['الملف مش JSON صحيح (راجع الفواصل والأقواس).']}; }
+  const list=j&&j.questions, errors=[], counts={}, seen=new Map(), questions=[];
+  if(!Array.isArray(list)) return {errors:['الملف مفيهوش قائمة "questions".']};
+  if(!books||!books.length) errors.push('اختار سفر واحد على الأقل من القائمة.');
+  if(list.length<40||list.length>100) errors.push(`عدد الأسئلة ${list.length} — لازم من 40 لـ 100.`);
+  list.forEach((x,i)=>{
+    const n=i+1, bad=(m)=>errors.push(`السؤال ${n}: ${m}`);
+    if(!x||typeof x!=='object') return bad('شكله غلط.');
+    const q=trxStr(x.q), book=trxStr(x.book), opts=Array.isArray(x.opts)?x.opts.map(o=>typeof o==='number'?String(o):trxStr(o)):[];
+    if(!q) bad('نص السؤال (q) ناقص.');
+    else if(seen.has(q)) bad(`مكرر (نفس السؤال ${seen.get(q)}).`); else seen.set(q,n);
+    if(opts.length<2||opts.length>6||opts.some(o=>!o)) bad('الاختيارات (opts) لازم تكون من 2 لـ 6 ومفيهاش فاضي.');
+    else if(!Number.isInteger(x.ans)||x.ans<0||x.ans>=opts.length) bad('رقم الإجابة (ans) غلط — بيبدأ من 0.');
+    if(!book) bad('السفر (book) ناقص.');
+    else if(books&&books.length&&!books.includes(book)) bad(`سفر «${book}» مش من المختارين.`);
+    else counts[book]=(counts[book]||0)+1;
+    questions.push({book,q,opts,ans:x.ans,ref:trxStr(x.ref)});
+  });
+  if(!errors.length) books.filter(b=>!counts[b]).forEach(b=>errors.push(`سفر «${b}» مختار ومفيش له أسئلة.`));
+  const verses=j.verses==null?[]:j.verses;
+  if(!Array.isArray(verses)||verses.some(v=>!v||!trxStr(v.text)||!trxStr(v.ref))) errors.push('"verses" لازم تكون قائمة، وكل آية فيها text و ref.');
+  return errors.length?{errors}:{errors,counts,questions,verses};
 }
-// (v9.573) «رحلة الكنوز» — مودال معاينة «مين يستحق كام» (نفس نمط .wg-back/.wg-sheet الموجودين في css/app.css لمحفظة الكوبونات — صفر CSS جديد)
-function trRowHtml(row,items){
-  const got=trAchieved(items,row.chapters), total=trTotal(got);
-  const list=got.length?'<ul style="margin:4px 0 0;padding-right:18px">'+got.map(x=>`<li>${esc(x.title)} (🪙 ${glEn(x.coupons)})</li>`).join('')+'</ul>':'<p class="hint">لسه مفيش كنز اتحقق.</p>';
-  return `<div class="row" style="border-top:1px solid var(--bg-3);padding:8px 0">
-    <b>${esc(row.student_name)}</b> <small>${esc(row.grade||'')}</small>${row.suspect?' <span class="gl-tag gl-locked">⚠️ اسم مكرر</span>':''}
-    <p class="hint">📖 ${glEn(row.chapters)} إصحاح${row.accounts>1?' (على '+glEn(row.accounts)+' حساب)':''} · 🪙 إجمالي ${glEn(total)} كوبون</p>${list}</div>`;
+export function trxStatus(i){   // التاريخ «النهارده» من السيرفر (القاهرة)
+  if(!i.visible) return 'مخفي — الكارت «قريباً»';
+  const total=Object.values(i.counts||{}).reduce((s,n)=>s+Number(n),0);
+  if(i.end&&i.today>i.end) return `انتهى (${i.end})`;
+  if(total<40) return `ناقص أسئلة (${total} من 40) — الكارت «قريباً»`;
+  if(!i.date) return 'من غير تاريخ بداية — الكارت «قريباً»';
+  if(i.today<i.date) return `قريباً (${i.date})`;
+  return `مفتوح (${i.date} ← ${i.end||'من غير نهاية'})`;
 }
-function openTrPreview(rows,items){
-  if(document.querySelector('.tr-ovl')) return;
-  const ov=document.createElement('div'); ov.className='tr-ovl';
-  const body=(rows&&rows.length)?rows.map(r=>trRowHtml(r,items)).join(''):'<p class="hint">مفيش حد وصل لأي محطة لحد دلوقتي.</p>';
-  ov.innerHTML=`<div class="wg-back" data-a="trClose"></div><div class="wg-sheet" role="dialog" aria-modal="true">
-    <div class="wg-top"><span><b>👁️ معاينة — مين يستحق كام</b></span><button class="wg-pill" data-a="trClose" aria-label="إغلاق">✖</button></div>
-    ${body}</div>`;
-  ov.addEventListener('click',(e)=>{ if(e.target.closest('[data-a="trClose"]')) ov.remove(); });
-  document.body.appendChild(ov);
+export function trxFormError(f){
+  if(f.start&&f.end&&f.end<f.start) return 'تاريخ النهاية قبل تاريخ البداية.';
+  if(f.visible&&!f.start) return 'لازم تحدد تاريخ البداية قبل الإظهار.';
+  return '';
 }
+export const trxWillClose=(f,today)=>!f.visible||f.start>today||!!(f.end&&f.end<today);   // الحفظ ده هيقفل على اللي في النص؟
+export const trxEligible=(rows)=>(rows||[]).filter(r=>r.closed&&!r.approved&&r.tier>0);
+export function trxRowsHtml(rows){
+  if(!rows) return '<p class="hint">النتائج ما اتحملتش.</p>';
+  if(!rows.length) return '<p class="hint">لسه محدش بدأ.</p>';
+  return rows.map(r=>{
+    const state=r.approved?'معتمد ✅':!r.closed?`لسه بيمتحن (${glEn(r.answered)}/40)`:
+      (r.finished?'خلص':'لم يكمل')+(r.tier>0?' · بانتظار الاعتماد':' · أقل من 10');
+    return `<div class="row" style="display:block;border-top:1px solid var(--bg-3);padding:8px 0">
+      <b>${esc(r.name||'')}</b> <small>${esc(r.grade||'')}${r.is_current===false?' · امتحان سابق':''}</small>
+      <p class="hint">صح ${glEn(r.correct)}/40 · المجموع ${glEn(r.score)}/100 · الشريحة 🪙 ${glEn(r.tier)}<br>${state}</p>
+      ${r.closed&&!r.approved&&r.tier>0?`<button class="btn sec" style="${SB}" data-a="trxOk" data-id="${esc(r.id)}">اعتماد</button>`:''}</div>`;
+  }).join('');
+}
+const TRX_ERR={bad_count:'عدد الأسئلة لازم من 40 لـ 100.',no_books:'اختار سفر واحد على الأقل.',bad_question:'فيه سؤال ناقص أو غلط.',duplicate_question:'فيه سؤال مكرر.',
+  book_without_questions:'فيه سفر مختار من غير أسئلة.',exam_locked:'فيه مخدوم بدأ خلاص — لتغيير الأسئلة اعمل «امتحان جديد».',bad_range:'تاريخ النهاية قبل تاريخ البداية.',
+  open_date_required:'لازم تحدد تاريخ البداية قبل الإظهار.',not_eligible:'المحاولة دي لسه مفتوحة أو مجموعها أقل من 10.',already_approved:'اتعتمدت قبل كده.',
+  start_required:'حدد تاريخ بداية الكوبونات من المحفظة الأول.',unknown_student:'المخدوم ده مش موجود (ممكن اتمسح).'};
+export const trxErr=(x)=>TRX_ERR[x&&x.body&&x.body.message]||errMsg(x);
 export async function mount(el,{role}={}){
   if(role!=='owner'){ el.innerHTML='<div class="ph">هذه الصفحة للمالك فقط.</div>'; return; }
-  const S={profiles:[],last:'',busy:false,banner:{url:'',enabled:false},goals:{active:false,whatsapp:'',gifts:[]},missions:null,pending:null,history:[],tasmeeProfiles:[],treasures:{active:false,start:'',items:[],rev:0}};
+  const S={profiles:[],last:'',busy:false,banner:{url:'',enabled:false},goals:{active:false,whatsapp:'',gifts:[]},missions:null,pending:null,history:[],tasmeeProfiles:[],trx:{info:null,rows:null,books:[],sel:[],form:{visible:false,start:'',end:''},raw:'',draft:null,msg:null}};
   const root=document.createElement('div'); root.className='gate'; root.style.maxWidth='720px'; el.innerHTML=''; el.appendChild(root);
   const only=((arguments[1]||{}).only)||''; let glTab='gifts', gaTab='all'; if(only) root.className='';   // (v9.568) قسم «أهدافي» في لوحة المالك
   const $=(s)=>root.querySelector(s), say=(t,bad)=>{ const m=$('#msg'); if(m) m.innerHTML=t?`<div class="${bad?'err':'hint'}">${esc(t)}</div>`:''; };
@@ -139,23 +167,48 @@ export async function mount(el,{role}={}){
     root.querySelectorAll('[data-a="glTab"]').forEach(b=>b.classList.toggle('on',b.dataset.g===glTab));
   }
   const gaBlock=()=>gaHtml(S.pending,S.history,SB,gaTab,gtHtml(S.missions,S.tasmeeProfiles,SB));   // (v9.572)
-  // (v9.573) «رحلة الكنوز» — إعدادات + محطات + معاينة (بدون صرف لسه — مؤجل 3د)
-  const trBlock=()=>`<div class="card2"><b>🏆 رحلة الكنوز</b>
-      <p class="hint">محطات عامة على إجمالي الإصحاحات المحلولة (أول محاولة) من تاريخ البداية. الحذف غير متاح — الإخفاء فقط («ظاهرة للمخدومين»).</p>
-      <label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="trOn" type="checkbox" ${S.treasures.active?'checked':''}> «رحلة الكنوز» شغّالة أمام المخدومين</label>
-      <div class="fld"><label for="trStart">تاريخ البداية (يُحسب منه)</label><input id="trStart" type="date" value="${esc(S.treasures.start||'')}" dir="ltr"></div>
-      <button class="btn" style="${SB}" data-a="trSaveSettings">حفظ</button>
-      <h4 style="margin:16px 0 6px">المحطات (${glEn(S.treasures.items.length)})</h4>
-      <div id="trList">${trListHtml(S.treasures.items)}</div>
-      <h4 style="margin:16px 0 6px">إضافة محطة جديدة</h4>
-      <div class="fld"><label for="trNTitle">اسم المحطة</label><input id="trNTitle" maxlength="80"></div>
-      <div class="fld"><label for="trNNeed">عدد الإصحاحات المطلوب</label><input id="trNNeed" type="number" min="1" step="1" dir="ltr"></div>
-      <div class="fld"><label for="trNCoupons">الكوبونات</label><input id="trNCoupons" type="number" min="0" step="1" dir="ltr"></div>
-      <div id="trErr" class="err"></div>
-      <button class="btn" style="${SB}" data-a="trAdd">إضافة المحطة</button>
-      <h4 style="margin:16px 0 6px">معاينة</h4>
-      <p class="hint">مين يستحق إيه دلوقتي — بدون أي صرف.</p>
-      <button class="btn sec" style="${SB}" data-a="trPreview">👁️ معاينة</button></div>`;
+  // (v9.585) «رحلة الكنوز» — امتحان شامل: الظهور والتواريخ · الأسفار · الأسئلة · النتائج
+  const trBlock=()=>{
+    const T=S.trx, i=T.info, head='<div class="card2"><b>🏆 رحلة الكنوز</b>';
+    if(!i||!i.today) return head+'<p class="warn">لازم تشغّل supabase/treasure_exam_dates.sql في Supabase (أو مفيش نت)، وبعدها افتح الصفحة تاني.</p></div>';
+    const total=Object.values(i.counts||{}).reduce((s,n)=>s+Number(n),0), locked=i.started>0, d=T.draft;
+    const known=T.books.map(b=>b.id), books=[...T.books,...(i.books||[]).filter(id=>!known.includes(id)).map(id=>({id,title:id}))];
+    const title=(id)=>(books.find(b=>b.id===id)||{title:id}).title;
+    const per=(c)=>Object.keys(c||{}).map(id=>`${esc(title(id))}: ${glEn(c[id])}`).join(' · ');
+    return head+`
+      ${T.msg?`<div class="${T.msg.bad?'err':'hint'}" role="status">${esc(T.msg.t)}</div>`:''}
+      <p class="hint">الحالة: <b>${esc(trxStatus(i)).replace(/\d{4}-\d{2}-\d{2}/g,'<bdi dir="ltr">$&</bdi>')}</b><br>الأسئلة: ${glEn(total)}${total?' ('+per(i.counts)+')':''} · بدأوا: ${glEn(i.started)}</p>
+      <label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="trxOn" type="checkbox" ${T.form.visible?'checked':''}> إظهار الامتحان للمخدومين</label>
+      <div class="fld"><label for="trxStart">تاريخ البداية</label><input id="trxStart" type="date" dir="ltr" value="${esc(T.form.start)}"></div>
+      <div class="fld"><label for="trxEnd">تاريخ النهاية (فاضي = من غير نهاية)</label><input id="trxEnd" type="date" dir="ltr" value="${esc(T.form.end)}"></div>
+      <p class="hint">يوم النهاية مفتوح كله، وبعده يتقفل على الكل.</p>
+      <button class="btn" style="${SB}" data-a="trxSave">حفظ</button>
+      <h4 style="margin:16px 0 6px">الأسفار والأسئلة</h4>
+      ${locked?'<p class="warn">الأسئلة مقفولة لأن فيه مخدوم بدأ. للتغيير اعمل «امتحان جديد».</p>':`
+      ${books.length?books.map(b=>`<label style="display:flex;align-items:center;gap:8px;margin:6px 0"><input type="checkbox" class="trx-book" value="${esc(b.id)}" ${T.sel.includes(b.id)?'checked':''}> <span>${esc(b.title)} <small dir="ltr">(${esc(b.id)})</small></span></label>`).join(''):'<p class="hint">مفيش أسفار اتحملت.</p>'}
+      <p class="hint">في الملف، قيمة book لازم تكون المعرّف اللي بين القوسين. الأسفار بتتحفظ مع رفع الأسئلة.</p>
+      <label class="btn sec" style="width:auto;cursor:pointer">📄 اختار ملف JSON<input type="file" id="trxFile" accept=".json,application/json,text/plain" hidden></label>
+      <details style="margin:8px 0" ${T.pasteOpen?'open':''}><summary>أو الصق JSON</summary><textarea id="trxPaste" rows="6" dir="ltr" style="width:100%">${esc(T.raw)}</textarea><button class="btn sec" style="${SB}" data-a="trxPasted">افحص النص</button></details>
+      ${!d?'':d.errors.length?`<div class="err">${d.errors.slice(0,8).map(esc).join('<br>')}${d.errors.length>8?`<br>و ${glEn(d.errors.length-8)} خطأ تاني.`:''}</div>`
+        :`<p class="hint">الملف سليم ✅ ${glEn(d.questions.length)} سؤال (${per(d.counts)}) · آيات: ${glEn(d.verses.length)}</p><button class="btn" style="${SB}" data-a="trxUpload">ارفع الأسئلة</button>`}`}
+      <h4 style="margin:16px 0 6px">النتائج</h4>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" style="${SB}" data-a="trxReload">🔄 تحديث</button>${trxEligible(T.rows).length?`<button class="btn" style="${SB}" data-a="trxAll">اعتماد الكل (${glEn(trxEligible(T.rows).length)})</button>`:''}</div>
+      ${trxRowsHtml(T.rows)}
+      <h4 style="margin:16px 0 6px">امتحان جديد</h4>
+      <p class="hint">النتائج القديمة ما بتتمسحش، والمخدومين يقدروا يمتحنوا تاني.</p>
+      <button class="x" style="${SB}" data-a="trxNew">امتحان جديد</button></div>`;
+  };
+  root.addEventListener('change',(e)=>{   // (v9.585)
+    const el=e.target;
+    if(el.id==='trxFile'){ const f=el.files[0]; if(!f) return;
+      if(f.size>1024*1024){ trxSay('الملف أكبر من اللازم.',true); return; }
+      f.text().then(trxCheck,()=>trxSay('ما قدرتش أقرا الملف.',true)); }
+    else if(el.classList.contains('trx-book')){ S.trx.sel=[...root.querySelectorAll('.trx-book:checked')].map(x=>x.value); trxCheck(S.trx.raw); }
+  });
+  root.addEventListener('input',(e)=>{   // (v9.585) نحتفظ بالمكتوب لحد الحفظ
+    const k={trxOn:'visible',trxStart:'start',trxEnd:'end'}[e.target.id];
+    if(k) S.trx.form[k]=k==='visible'?e.target.checked:e.target.value;
+  });
   imgFallback(root);
   const glSetImage=async(gid,img)=>{   // (v9.579)
     try{ await api('/rest/v1/rpc/owner_set_goal_image',{method:'POST',body:{p_id:gid,p_image:img}}); }
@@ -177,7 +230,8 @@ export async function mount(el,{role}={}){
       try{ S.requests=await api('/rest/v1/rpc/owner_get_gift_requests',{method:'POST',body:{}}); }catch(x){ S.requests=null; }   // (v9.581)
       try{ S.rounds=await api('/rest/v1/rpc/owner_get_mission_rounds',{method:'POST',body:{}}); }catch(x){ S.rounds=null; }   // (v9.583)
       try{ S.missions=await api('/rest/v1/rpc/owner_get_goal_missions',{method:'POST',body:{}}); }catch(x){}   // (v9.566)
-      try{ const g=await api('/rest/v1/rpc/owner_get_goal_treasures',{method:'POST',body:{}}); if(g) S.treasures={active:!!g.active,start:g.start||'',items:Array.isArray(g.items)?g.items:[],rev:g.rev||0}; }catch(x){}   // (v9.573) فشل جلب الكنوز لا يوقف باقي الصفحة
+      try{ trxSetInfo(await rpc('owner_treasure_get',{})); S.trx.rows=await rpc('owner_treasure_results',{}); }catch(x){}   // (v9.585) فشل جلب الكنوز لا يوقف باقي الصفحة
+      try{ S.trx.books=await all('/rest/v1/books?select=id,title&order=id.asc'); }catch(x){}
       try{ S.tasmeeProfiles=(await all('/rest/v1/profiles?select=id,name,grade&deleted_at=is.null&archived_at=is.null&order=name.asc'))||[]; }catch(x){}   // (v9.569) تسميع
       await loadAwards();   // (v9.567)
     }catch(e){ say(errMsg(e),true); }
@@ -194,17 +248,17 @@ export async function mount(el,{role}={}){
       S.history=await api('/rest/v1/rpc/owner_goal_history',{method:'POST',body:{}});
     }catch(x){ S.pending=null; }
   }
-  // (v9.573) حفظ «رحلة الكنوز» + تعافي من rev قديم (نفس فكرة msSave) — تُستخدم في الثلاث حالات (الإعدادات/إضافة/تعديل محطة)
-  async function trSave(body){
-    try{
-      const r=await api('/rest/v1/rpc/owner_save_goal_treasures',{method:'POST',body:{p_config:{...body,rev:S.treasures.rev}}});
-      S.treasures={active:!!r.active,start:r.start||'',items:Array.isArray(r.items)?r.items:[],rev:r.rev}; return true;
-    }catch(x){
-      if(!x.body||x.body.message!=='stale_config') throw x;
-      const r=await api('/rest/v1/rpc/owner_get_goal_treasures',{method:'POST',body:{}});
-      S.treasures={active:!!r.active,start:r.start||'',items:Array.isArray(r.items)?r.items:[],rev:r.rev||0};
-      paint(); say('الإعدادات اتغيرت من صفحة أو جهاز تاني. حدّثتها لك — راجع وعدّل تاني.',true); return false;
-    }
+  // (v9.585) «رحلة الكنوز»
+  const rpc=(fn,body)=>api('/rest/v1/rpc/'+fn,{method:'POST',body});
+  const trxPaint=()=>{ const box=root.querySelector('[data-gl="treasures"]'); if(box) box.innerHTML=trBlock(); };
+  const trxSay=(t,bad)=>{ S.trx.msg=t?{t,bad}:null; trxPaint(); root.querySelector('[data-gl="treasures"] [role="status"]')?.scrollIntoView({block:'nearest'}); };
+  function trxSetInfo(i){ S.trx.info=i; S.trx.form={visible:!!i.visible,start:i.date||'',end:i.end||''}; if(!S.trx.draft) S.trx.sel=[...(i.books||[])]; }   // الملف المفحوص يفضل على الأسفار اللي اتفحص عليها
+  async function trxReload(){
+    trxSetInfo(await rpc('owner_treasure_get',{})); S.trx.rows=await rpc('owner_treasure_results',{});
+    S.trx.msg=null; trxPaint();
+  }
+  function trxCheck(raw){
+    S.trx.raw=raw; S.trx.draft=raw.trim()?trxParse(raw,S.trx.sel):null; S.trx.msg=null; trxPaint();
   }
   const gaRun=(fn,args,msg)=>async()=>{
     try{ const r=await api('/rest/v1/rpc/'+fn,{method:'POST',body:args}); await loadAwards(); paint(); say(msg(r)); }
@@ -349,31 +403,50 @@ export async function mount(el,{role}={}){
       await api('/rest/v1/rpc/owner_delete_goal_gift',{method:'POST',body:{p_id:gid}});
       S.goals.gifts=S.goals.gifts.filter(x=>x.id!==gid); say('تم الحذف ✅'); paint();
     },t);
-    // (v9.573) «رحلة الكنوز»
-    else if(a==='trSaveSettings') run(async()=>{
-      const active=$('#trOn').checked, start=$('#trStart').value||null;
-      if(await trSave({active,start,items:S.treasures.items})){ say('تم الحفظ ✅'); paint(); }
+    // (v9.585) «رحلة الكنوز»
+    else if(a==='trxSave') run(async()=>{
+      const f=S.trx.form, info=S.trx.info, bad=trxFormError(f);
+      if(bad){ trxSay(bad,true); return; }
+      if(info.unfinished>0&&trxWillClose(f,info.today)&&!confirm(`فيه ${info.unfinished} لسه ما خلصوش، والحفظ ده هيقفل عليهم. تكمّل؟`)) return;
+      try{ trxSetInfo(await rpc('owner_treasure_save',{p_visible:f.visible,p_start:f.start||null,p_end:f.end||null})); }
+      catch(x){ trxSay(trxErr(x),true); return; }
+      await trxReload(); trxSay('تم الحفظ ✅');
     },t);
-    else if(a==='trAdd') run(async()=>{
-      const err=$('#trErr'); err.textContent='';
-      const title=$('#trNTitle').value.trim(), need=parseInt($('#trNNeed').value,10), coupons=parseInt($('#trNCoupons').value,10);
-      if(!title){ err.textContent='اكتب اسم المحطة.'; return; }
-      if(!Number.isFinite(need)||need<1){ err.textContent='اكتب عدد إصحاحات صحيح (١ أو أكتر).'; return; }
-      if(!Number.isFinite(coupons)||coupons<0){ err.textContent='اكتب عدد كوبونات صحيح (٠ أو أكتر).'; return; }
-      const items=[...S.treasures.items,{title,need,coupons,active:true}];
-      if(await trSave({active:S.treasures.active,start:S.treasures.start||null,items})){ say('تمت إضافة المحطة ✅'); paint(); }
+    else if(a==='trxPasted'){ S.trx.pasteOpen=true; trxCheck($('#trxPaste').value); }
+    else if(a==='trxUpload') run(async()=>{
+      const d=S.trx.draft; if(!d||d.errors.length) return;
+      if(!confirm(`رفع ${d.questions.length} سؤال؟ الأسئلة القديمة في الامتحان ده هتتبدل.`)) return;
+      try{ trxSetInfo(await rpc('owner_treasure_upload',{p_books:S.trx.sel,p_questions:d.questions,p_verses:d.verses})); }
+      catch(x){ trxSay(trxErr(x),true); return; }
+      S.trx.draft=null; S.trx.raw=''; trxSay(`اترفع ✅ ${d.questions.length} سؤال`);
     },t);
-    else if(a==='trSaveItem') run(async()=>{
-      const row=t.closest('.tr-row'), tid=row.dataset.tid;
-      const title=row.querySelector('.trt').value.trim(), need=parseInt(row.querySelector('.trn').value,10),
-            coupons=parseInt(row.querySelector('.trc').value,10), active=row.querySelector('.tra').checked;
-      if(!title||!Number.isFinite(need)||need<1||!Number.isFinite(coupons)||coupons<0){ say('بيانات المحطة ناقصة أو غلط.',true); return; }
-      const items=S.treasures.items.map(x=>x.id===tid?{id:tid,title,need,coupons,active}:x);
-      if(await trSave({active:S.treasures.active,start:S.treasures.start||null,items})){ say('تم الحفظ ✅'); paint(); }
+    else if(a==='trxReload') run(async()=>{ await trxReload(); trxSay('اتحدّثت ✅'); },t);
+    else if(a==='trxOk') run(async()=>{
+      const r=(S.trx.rows||[]).find(x=>x.id===t.dataset.id); if(!r) return;
+      if(!confirm(`اعتماد ${r.tier} كوبون لـ ${r.name}؟`)) return;
+      let msg=`تم الاعتماد ✅ (${r.tier} كوبون)`, bad=false;
+      try{ await rpc('owner_treasure_approve',{p_attempt:r.id}); }catch(x){ msg=trxErr(x); bad=true; }
+      await trxReload(); trxSay(msg,bad);
     },t);
-    else if(a==='trPreview') run(async()=>{
-      const rows=await api('/rest/v1/rpc/owner_preview_goal_treasures',{method:'POST',body:{}});
-      openTrPreview(rows,S.treasures.items);
+    else if(a==='trxAll') run(async()=>{
+      await trxReload();
+      const l=trxEligible(S.trx.rows);
+      if(!l.length){ trxSay('مفيش حد مستني اعتماد.'); return; }
+      if(!confirm(`اعتماد ${l.length} بإجمالي ${l.reduce((s,x)=>s+x.tier,0)} كوبون؟`)) return;
+      let n=0, sum=0, fail='';
+      for(const r of l){
+        try{ await rpc('owner_treasure_approve',{p_attempt:r.id}); n++; sum+=r.tier; }
+        catch(x){ if(x.body&&x.body.message==='already_approved') continue; fail=`وقف عند «${r.name}»: ${trxErr(x)}`; break; }
+      }
+      await trxReload(); trxSay(`تم اعتماد ${n} (${sum} كوبون)${fail?' — '+fail:' ✅'}`,!!fail);
+    },t);
+    else if(a==='trxNew') run(async()=>{
+      await trxReload();
+      const u=S.trx.info.unfinished;
+      if(!confirm(`امتحان جديد؟ هيبدأ فاضي ومخفي.${u?`\n⚠️ فيه ${u} لسه ما خلصوش: مش هيكملوا، ونتيجتهم الجزئية تتعتمد.`:''}`)) return;
+      if(!confirm('تأكيد نهائي: ابدأ امتحان جديد؟')) return;
+      await rpc('owner_treasure_new',{}); S.trx.draft=null; S.trx.raw='';
+      await trxReload(); trxSay('اتعمل امتحان جديد ✅ ارفع الأسئلة وحدد التواريخ.');
     },t);
   });
   root.addEventListener('input',(e)=>{   // (v9.552) معاينة حيّة بلا حفظ
