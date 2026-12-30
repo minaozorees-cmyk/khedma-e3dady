@@ -1,11 +1,7 @@
-// v9.573: «أهدافي» 3ب «رحلة الكنوز» — منطق نقي (owner preview فقط في هذه النسخة).
-// v9.575 (3ج+3د): العرض الفعلي للمخدوم — بيملأ #treasure الموجود جوه modules/me/index.js (كان فاضي)،
-// وبيغيّر عنوانه من «— قريباً» لعنوان حقيقي. الاستدعاء من modules/me/goals.js فقط (سطر واحد) — صفر لمس
-// في modules/me/index.js. طلب مستقل بالكامل (config + نتائج المخدوم + اعتماداته) — صفر لمس في js/sync.js
-// أو modules/me/missions.js الداخلية؛ فشل أي جزء هنا يسيب الكارت على «قريباً» زي ما هو (نفس سلوك goals.js).
+// v9.587: كارت «رحلة الكنوز» في «حسابي» حسب treasure_state (التاريخ والحالة من السيرفر بتوقيت القاهرة).
+// الدوال النقية القديمة (v9.573) فاضلة للاختبارات. أي فشل أو أوفلاين بيسيب الكارت «قريباً».
 import {SUPABASE_URL as BASE, SUPABASE_ANON_KEY as KEY} from '../../js/config.js';
 import * as SY from '../../js/sync.js';
-import {parse as parseWallet} from './wallet.js';
 import {esc} from '../../js/consts.js';
 
 const int=(v)=>{ const x=Math.trunc(Number(v)); return Number.isFinite(x)?x:0; };
@@ -42,91 +38,75 @@ export function achieved(items,chapters){
 }
 export const totalCoupons=(items)=>(items||[]).reduce((s,x)=>s+(Number(x.coupons)||0),0);
 
-// ===== (v9.575) عرض المخدوم =====
-function css(){ if(document.getElementById('tr-css')) return; const l=document.createElement('link'); l.id='tr-css'; l.rel='stylesheet'; l.href=new URL('../../css/treasures.css',import.meta.url).href; document.head.appendChild(l); }
+// ===== (v9.587) كارت المخدوم =====
+const day=(d)=>String(d||'').split('-').reverse().join('/');
+// منطق نقي: من رد السيرفر إلى محتوى الكارت (null = سيبه «قريباً»)
+export function cardView(s,names){
+  if(!s||!['date','open','resume','done','ended'].includes(s.state)) return null;
+  const books=(s.books||[]).map(id=>(names&&names[id])||id).join(' · ');
+  const v={title:'',lines:[],button:'',left:null};
+  const result=()=>{
+    v.lines.push((s.correct!=null?`الإجابات الصح: ${s.correct}/40 · `:'')+`المجموع: ${int(s.score)}/100`);
+    if(s.approved) v.lines.push(`✅ اتعتمدت · الكوبونات المضافة: ${int(s.tier)} 🪙`);
+    else if(int(s.tier)>0) v.lines.push(`⏳ بانتظار الاعتماد (${int(s.tier)} كوبون)`);
+    else v.lines.push('المجموع أقل من 10، فمفيش كوبونات.');
+  };
+  if(s.state==='date'){ v.title=day(s.date); v.lines.push('استعد للرحلة ✨'); }
+  else if(s.state==='open'){ v.lines.push(books); v.button='ابدأ الرحلة'; }
+  else if(s.state==='resume'){ v.lines.push(books); v.button='كمّل الرحلة'; if(s.left!=null) v.left=Math.max(0,int(s.left)); }
+  else if(s.state==='done') result();
+  else { v.lines.push('انتهت الرحلة');
+    if(s.finished||s.approved) result();
+    else if(s.score!=null){ v.lines.push('محاولتك ما كملتش.'); result(); } }
+  return v;
+}
+// آخر حالة من السيرفر بتتحفظ لكل حساب، وتظهر من غير نت للعرض بس (من غير زر شغال ولا حساب بساعة الموبايل).
+const KEY_LAST=(pid)=>'treasureCard:'+pid;
+function readLast(pid){ try{ return JSON.parse(localStorage.getItem(KEY_LAST(pid))); }catch(e){ return null; } }
+function writeLast(pid,v){ try{ v?localStorage.setItem(KEY_LAST(pid),JSON.stringify(v)):localStorage.removeItem(KEY_LAST(pid)); }catch(e){} }
+export function offlineView(v){
+  if(!v||!Array.isArray(v.lines)) return null;
+  return {...v,left:null,button:v.button?'محتاج نت':'',disabled:true,lines:[...v.lines,'📴 آخر حالة محفوظة — من غير نت']};
+}
+const leftText=(n)=>n>0?`⏱ السؤال المفتوح باقي عليه ${n} ثانية`:'⏱ وقت السؤال المفتوح خلص';
 
-async function fetchConfig(){
-  if(!BASE||!KEY) return null;
+async function fetchState(pid){
+  if(!BASE||!KEY||(typeof navigator!=='undefined'&&navigator.onLine===false)) return null;
   const c=new AbortController(), t=setTimeout(()=>c.abort(),6000);
   try{
-    const r=await fetch(BASE+'/rest/v1/rpc/get_goal_treasures',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:'{}',signal:c.signal});
-    if(!r.ok) return null;
-    return normalizeTreasures(await r.json());
+    const tk=await SY.studentToken(); if(!tk) return null;
+    const r=await fetch(BASE+'/rest/v1/rpc/treasure_state',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+tk,'Content-Type':'application/json'},body:JSON.stringify({p_profile:pid}),cache:'no-store',signal:c.signal});
+    return r.ok?await r.json():null;
   }catch(e){ return null; } finally{ clearTimeout(t); }
 }
-// عدد الإصحاحات (أول محاولة) من start بتوقيت القاهرة — استعلام مستقل بنفس شكل نتائج المخدوم في missions.js
-// (صفر لمس هناك). الحماية RLS أصلًا على جدول results (profile_id بتاعي فقط).
-async function fetchMyChapters(pid,start){
-  try{
-    const tk=await SY.studentToken(); if(!tk) return null;
-    const c=new AbortController(), t=setTimeout(()=>c.abort(),6000);
-    const r=await fetch(`${BASE}/rest/v1/results?profile_id=eq.${encodeURIComponent(pid)}&attempt_no=eq.1&select=book_id,chapter_num,attempted_at&limit=3000`,
-      {headers:{apikey:KEY,Authorization:'Bearer '+tk},signal:c.signal,cache:'no-store'});
-    clearTimeout(t); if(!r.ok) return null;
-    const rows=await r.json();
-    const since=start?Date.parse(start+'T00:00:00Z'):0;
-    const set=new Set();
-    for(const x of rows||[]){ if(!since||Date.parse(x.attempted_at)>=since) set.add(x.book_id+'/'+x.chapter_num); }
-    return set.size;
-  }catch(e){ return null; }
+async function bookNames(){
+  try{ const {loadAll}=await import('../../js/books.js'); return Object.fromEntries((await loadAll()).books.map(b=>[b.id,b.title])); }catch(e){ return {}; }
 }
-// معرّفات الكنوز المعتمدة فعليًا (مش بس «وصلت») — get_my_goal_awards نفسه المستخدم في «آخر الموافقات»
-async function fetchApprovedIds(pid){
-  try{
-    const tk=await SY.studentToken(); if(!tk) return new Set();
-    const r=await fetch(BASE+'/rest/v1/rpc/get_my_goal_awards',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+tk,'Content-Type':'application/json'},body:JSON.stringify({p_profile:pid}),cache:'no-store'});
-    if(!r.ok) return new Set();
-    const rows=await r.json();
-    return new Set((rows||[]).filter(x=>x&&x.mission==='treasure'&&x.status==='approved').map(x=>x.period));
-  }catch(e){ return new Set(); }
-}
-async function fetchBalance(pid){
-  try{ const j=typeof SY.couponFetch==='function'?await SY.couponFetch(pid):null; const s=j===false?{visible:false}:parseWallet(j); return s&&s.visible&&!s.review?int(s.balance):0; }catch(e){ return 0; }
-}
-
-const STATE_META={
-  locked:{badge:'🔒 مقفول',cls:'tr-locked'},
-  current:{badge:'🎯 الحالي',cls:'tr-current'},
-  ready:{badge:'🎁 جاهز للاستلام',cls:'tr-ready'},
-  claimed:{badge:'✅ تم الاستلام',cls:'tr-claimed'}};
-
-function stationHtml(item,status,chapters,i,isLast){
-  const m=STATE_META[status], side=i%2===0?'tr-r':'tr-l';
-  const pct=Math.max(4,Math.min(100,Math.round(chapters*100/Math.max(1,item.need))));
-  const bar=status==='current'?`<div class="tr-bar"><i style="width:${pct}%"></i></div><small class="tr-prog">${en(Math.min(chapters,item.need))} / ${en(item.need)} إصحاح</small>`:'';
-  return `<div class="tr-st ${side} ${m.cls}">
-    ${isLast?'':'<div class="tr-seg" aria-hidden="true"></div>'}
-    <div class="tr-node" aria-hidden="true"><span>🗝️</span></div>
-    <div class="tr-info"><span class="tr-badge">${m.badge}</span><b>${esc(item.title)}</b>
-      <small>${en(item.need)} إصحاح · 🪙 ${en(item.coupons)} كوبون</small>${bar}</div>
-  </div>`;
-}
-function journeyHtml(cfg,chapters,approvedIds,balance){
-  const nextId=nextTreasureId(cfg.items,chapters);
-  const done=cfg.items.filter(it=>chapters>=it.need).length;
-  const stations=cfg.items.map((it,i)=>stationHtml(it,treasureStatus(it,chapters,nextId,approvedIds),chapters,i,i===cfg.items.length-1)).join('');
-  const next=cfg.items.find(x=>x.id===nextId);
-  const toNext=next?`<small class="tr-next">باقي ${en(remaining(next,chapters))} إصحاح للمحطة التالية ✨</small>`:'';
-  return `<div class="tr-wrap" dir="rtl">
-    <div class="tr-top"><b>🏆 مسارك الخاص نحو الجوائز</b><span class="tr-reach">وصلت لـ ${en(done)} من ${en(cfg.items.length)}</span></div>
-    <div class="tr-bal"><small>رصيد كوبوناتك الحالي</small><b>${en(balance)} 🪙</b>${toNext}</div>
-    <div class="tr-path">${stations||'<p class="hint">لسه خادمك ما حددش محطات.</p>'}</div>
-    <p class="tr-foot">احفظ إصحاحات أكتر لتفتح محطات أكتر ✨</p>
-  </div>`;
-}
-
-// (v9.575) بينادى من modules/me/goals.js فقط، مستقل تمامًا عن حالة «أهدافي» (الهدايا/المهمات).
-// نفشل بصمت ونسيب الكارت على «قريباً» لو: الخاصية متوقفة، مفيش محطات، أو أي استعلام فشل (أوفلاين مثلًا).
-export async function mountTreasureJourney(profile){
-  if(!profile||!profile.id) return;
+function paint(v){
   const slot=document.getElementById('treasure'); if(!slot) return;
-  const cfg=await fetchConfig();
-  if(!cfg||!cfg.active||!cfg.items.length) return;   // يفضل «قريباً» زي ما هو
-  const chapters=await fetchMyChapters(profile.id,cfg.start);
-  if(chapters==null) return;   // فشل أوفلاين — نجرب تاني المرة الجاية، مش هنكسر الكارت
-  const [approvedIds,balance]=await Promise.all([fetchApprovedIds(profile.id),fetchBalance(profile.id)]);
-  css();
-  slot.innerHTML=journeyHtml(cfg,chapters,approvedIds,balance);
-  const titleEl=slot.closest('.tx')&&slot.closest('.tx').querySelector('b');
-  if(titleEl) titleEl.innerHTML=titleEl.innerHTML.replace(/\s*[—-]\s*قريباً\s*$/,'');   // (v9.575) «— قريباً» → عنوان فعلي، من غير لمس index.js
+  const tx=slot.closest('.tx'), b=tx&&tx.querySelector('b'), p=tx&&tx.querySelector('p');
+  if(b) b.innerHTML=b.innerHTML.replace(/\s*—[^<>]*$/,'')+(v.title?' — '+esc(v.title):'');
+  if(p&&!slot.contains(p)) p.hidden=true;
+  slot.innerHTML=v.lines.filter(Boolean).map(x=>`<p>${esc(x)}</p>`).join('')
+    +(v.left!=null?`<p class="tr-left">${leftText(v.left)}</p>`:'')
+    +(v.button?`<button type="button" class="btn tr-go"${v.disabled?' disabled':''}>${esc(v.button)}</button>`:'');
+  const go=slot.querySelector('.tr-go'); if(go) go.onclick=()=>{ location.href='pages/treasure-island.html'; };
+  const el=slot.querySelector('.tr-left'); if(!el||!v.left) return;
+  const end=Date.now()+v.left*1000, timer=setInterval(()=>{
+    const n=Math.max(0,Math.ceil((end-Date.now())/1000)); el.textContent=leftText(n);
+    if(!n||!el.isConnected) clearInterval(timer);
+  },1000);
+}
+// بينادى من modules/me/goals.js (نفس الاسم القديم، فمفيش تعديل هناك).
+export async function mountTreasureJourney(profile){
+  if(!profile||!profile.id||!document.getElementById('treasure')) return;
+  const s=await fetchState(profile.id);
+  if(!s){   // أوفلاين أو فشل الطلب: آخر حالة محفوظة، ونحدّثها لما النت يرجع
+    const last=offlineView(readLast(profile.id)); if(last) paint(last);
+    if(typeof window!=='undefined') window.addEventListener('online',()=>{ mountTreasureJourney(profile).catch(()=>{}); },{once:true});
+    return;
+  }
+  if(!cardView(s)){ writeLast(profile.id,null); return; }   // اتخفى من المالك
+  const v=cardView(s,s.state==='open'||s.state==='resume'?await bookNames():{});
+  writeLast(profile.id,v); paint(v);
 }
